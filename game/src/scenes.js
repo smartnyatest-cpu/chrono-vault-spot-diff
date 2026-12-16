@@ -1,5 +1,6 @@
 /**
- * Procedural 6-world diorama generator producing 48 deterministic twin-plate cases.
+ * Full-canvas procedural storybook diorama generator:
+ * 6 distinct illustrated worlds x 8 seeded cases = 48 scenes with 384+ differences.
  * Plate coordinate space is 560 x 490 logical pixels.
  */
 
@@ -11,69 +12,117 @@ export const PLATE_H = 490;
 
 const COLOR_PAIRS = [
   ['#e11d48', '#10b981'],
-  ['#3b82f6', '#f59e0b'],
-  ['#a855f7', '#06b6d4'],
-  ['#f97316', '#8b5cf6'],
+  ['#2563eb', '#f59e0b'],
+  ['#9333ea', '#06b6d4'],
+  ['#ea580c', '#8b5cf6'],
   ['#eab308', '#ec4899'],
-  ['#14b8a6', '#f43f5e'],
+  ['#0d9488', '#f43f5e'],
 ];
 
-const WORLD_PROPS = {
-  horology: ['pocketWatch', 'gearCluster', 'pendulumClock', 'hourglass', 'oilVial', 'caliper', 'waxSeal', 'bellJar'],
-  botanical: ['orchidPot', 'fernFrond', 'butterflyPin', 'terrarium', 'wateringCan', 'sundial', 'mushroom', 'waxSeal'],
-  observatory: ['astrolabe', 'telescope', 'starChart', 'compassRose', 'lunarDial', 'sextant', 'orrery', 'waxSeal'],
-  apothecary: ['alembic', 'crystalFlask', 'mortarPestle', 'herbBundle', 'runeScroll', 'candleStick', 'eyeJar', 'waxSeal'],
-  bathysphere: ['porthole', 'jellyfish', 'coralBranch', 'divingHelm', 'pressureGauge', 'nautilus', 'treasureChest', 'waxSeal'],
-  skyship: ['dirigible', 'propeller', 'barometer', 'signalFlag', 'turbine', 'anchorHook', 'cloudCompass', 'waxSeal'],
-};
-
-const PROP_LABELS = {
-  pocketWatch: 'Pocket Watch',
-  gearCluster: 'Brass Gearwork',
-  pendulumClock: 'Mantel Clock',
-  hourglass: 'Sandglass',
-  oilVial: 'Lubricant Vial',
-  caliper: 'Vernier Caliper',
-  waxSeal: 'Archival Seal',
-  bellJar: 'Escapement Dome',
-  orchidPot: 'Rare Orchid',
-  fernFrond: 'Pressed Fern',
-  butterflyPin: 'Mounted Monarch',
-  terrarium: 'Glass Terrarium',
-  wateringCan: 'Copper Can',
-  sundial: 'Garden Sundial',
-  mushroom: 'Amanita Cluster',
-  astrolabe: 'Brass Astrolabe',
-  telescope: 'Refractor Scope',
-  starChart: 'Constellation Map',
-  compassRose: 'Mariner Compass',
-  lunarDial: 'Lunar Phase Plate',
-  sextant: 'Navigator Sextant',
-  orrery: 'Planetary Orrery',
-  alembic: 'Glass Alembic',
-  crystalFlask: 'Elixir Flask',
-  mortarPestle: 'Stone Mortar',
-  herbBundle: 'Dried Botanicals',
-  runeScroll: 'Cipher Scroll',
-  candleStick: 'Tallow Taper',
-  eyeJar: 'Specimen Jar',
-  porthole: 'Brass Porthole',
-  jellyfish: 'Moon Jelly',
-  coralBranch: 'Reef Coral',
-  divingHelm: 'Mark V Helmet',
-  pressureGauge: 'Depth Gauge',
-  nautilus: 'Nautilus Shell',
-  treasureChest: 'Salvage Coffer',
-  dirigible: 'Scout Airship',
-  propeller: 'Twin-Blade Rotor',
-  barometer: 'Storm Barometer',
-  signalFlag: 'Pennant Rack',
-  turbine: 'Aether Turbine',
-  anchorHook: 'Mooring Grapnel',
-  cloudCompass: 'Drift Indicator',
-};
-
 const DIFF_CATEGORIES = ['missing', 'extra', 'color', 'flip', 'count', 'shape'];
+
+// Curated spatial anchors per world so every prop sits naturally in the scene
+const WORLD_ANCHORS = {
+  horology: [
+    { x: 112, y: 120, kind: 'wallClock', label: 'Grand Wall Clock' },
+    { x: 280, y: 112, kind: 'moonSky', label: 'Window Moon' },
+    { x: 448, y: 118, kind: 'pendulumClock', label: 'Mantel Timepiece' },
+    { x: 94, y: 235, kind: 'gearCluster', label: 'Wall Gearwork' },
+    { x: 205, y: 245, kind: 'blueprint', label: 'Drafting Blueprint' },
+    { x: 355, y: 240, kind: 'lamp', label: 'Brass Desk Lamp' },
+    { x: 468, y: 238, kind: 'birdCage', label: 'Automaton Cage' },
+    { x: 86, y: 348, kind: 'bookStack', label: 'Horology Tomes' },
+    { x: 196, y: 342, kind: 'pocketWatch', label: 'Pocket Chronometer' },
+    { x: 306, y: 346, kind: 'hourglass', label: 'Brass Sandglass' },
+    { x: 410, y: 345, kind: 'oilVial', label: 'Lubricant Flask' },
+    { x: 495, y: 350, kind: 'caliper', label: 'Vernier Caliper' },
+    { x: 140, y: 432, kind: 'waxSeal', label: 'Archival Seal' },
+    { x: 280, y: 428, kind: 'bellJar', label: 'Escapement Dome' },
+    { x: 425, y: 432, kind: 'compassRose', label: 'Drafting Compass' },
+  ],
+  botanical: [
+    { x: 120, y: 92, kind: 'cloud', label: 'Glasshouse Cloud' },
+    { x: 280, y: 84, kind: 'sunDisk', label: 'Conservatory Sun' },
+    { x: 438, y: 95, kind: 'hangingFern', label: 'Hanging Basket' },
+    { x: 96, y: 205, kind: 'butterflyPin', label: 'Monarch Butterfly' },
+    { x: 215, y: 210, kind: 'orchidPot', label: 'Crown Orchid' },
+    { x: 345, y: 208, kind: 'terrarium', label: 'Glass Terrarium' },
+    { x: 465, y: 204, kind: 'bird', label: 'Glasshouse Finch' },
+    { x: 88, y: 326, kind: 'wateringCan', label: 'Copper Watering Can' },
+    { x: 200, y: 325, kind: 'mushroom', label: 'Amanita Cluster' },
+    { x: 315, y: 324, kind: 'sundial', label: 'Stone Sundial' },
+    { x: 425, y: 326, kind: 'orchidPot', label: 'Lotus Planter' },
+    { x: 495, y: 332, kind: 'lantern', label: 'Iron Lantern' },
+    { x: 145, y: 432, kind: 'fernFrond', label: 'Pressed Fern' },
+    { x: 285, y: 430, kind: 'flowerBed', label: 'Tulip Border' },
+    { x: 430, y: 432, kind: 'waxSeal', label: 'Botanical Tag' },
+  ],
+  observatory: [
+    { x: 110, y: 88, kind: 'moonSky', label: 'Crescent Moon' },
+    { x: 280, y: 92, kind: 'planet', label: 'Ringed Planet' },
+    { x: 448, y: 90, kind: 'starCluster', label: 'Constellation' },
+    { x: 100, y: 205, kind: 'starChart', label: 'Celestial Map' },
+    { x: 225, y: 212, kind: 'orrery', label: 'Brass Orrery' },
+    { x: 350, y: 205, kind: 'astrolabe', label: 'Mariner Astrolabe' },
+    { x: 465, y: 212, kind: 'lantern', label: 'Dome Lantern' },
+    { x: 96, y: 336, kind: 'telescope', label: 'Refractor Scope' },
+    { x: 215, y: 338, kind: 'globe', label: 'Armillary Globe' },
+    { x: 335, y: 340, kind: 'compassRose', label: 'Azimuth Compass' },
+    { x: 455, y: 338, kind: 'sextant', label: 'Navigator Sextant' },
+    { x: 145, y: 432, kind: 'bookStack', label: 'Star Ephemeris' },
+    { x: 285, y: 430, kind: 'lunarDial', label: 'Lunar Phase Dial' },
+    { x: 425, y: 432, kind: 'waxSeal', label: 'Observatory Seal' },
+  ],
+  apothecary: [
+    { x: 115, y: 112, kind: 'candleStick', label: 'Wall Sconce' },
+    { x: 280, y: 105, kind: 'runeWindow', label: 'Stained Lancet' },
+    { x: 445, y: 112, kind: 'herbBundle', label: 'Dried Herbs' },
+    { x: 90, y: 225, kind: 'crystalFlask', label: 'Ruby Elixir' },
+    { x: 196, y: 225, kind: 'eyeJar', label: 'Specimen Jar' },
+    { x: 308, y: 225, kind: 'alembic', label: 'Glass Alembic' },
+    { x: 416, y: 225, kind: 'crystalFlask', label: 'Cobalt Tincture' },
+    { x: 492, y: 228, kind: 'owl', label: 'Perched Owl' },
+    { x: 105, y: 346, kind: 'bookStack', label: 'Grimoire Stack' },
+    { x: 220, y: 344, kind: 'mortarPestle', label: 'Stone Mortar' },
+    { x: 340, y: 344, kind: 'cauldron', label: 'Copper Crucible' },
+    { x: 455, y: 344, kind: 'scales', label: 'Apothecary Scales' },
+    { x: 150, y: 432, kind: 'runeScroll', label: 'Cipher Scroll' },
+    { x: 285, y: 432, kind: 'mushroom', label: 'Spore Cap' },
+    { x: 425, y: 432, kind: 'waxSeal', label: 'Alchemist Seal' },
+  ],
+  bathysphere: [
+    { x: 115, y: 90, kind: 'jellyfish', label: 'Moon Jellyfish' },
+    { x: 280, y: 88, kind: 'fishSchool', label: 'Reef Fish' },
+    { x: 445, y: 92, kind: 'jellyfish', label: 'Abyssal Jelly' },
+    { x: 96, y: 210, kind: 'porthole', label: 'Brass Porthole' },
+    { x: 220, y: 212, kind: 'anchorHook', label: 'Sunken Anchor' },
+    { x: 345, y: 212, kind: 'pressureGauge', label: 'Depth Gauge' },
+    { x: 465, y: 208, kind: 'fish', label: 'Lantern Fish' },
+    { x: 92, y: 340, kind: 'coralBranch', label: 'Staghorn Coral' },
+    { x: 208, y: 342, kind: 'divingHelm', label: 'Mark V Helmet' },
+    { x: 332, y: 344, kind: 'treasureChest', label: 'Salvage Coffer' },
+    { x: 455, y: 340, kind: 'coralBranch', label: 'Fan Coral' },
+    { x: 148, y: 432, kind: 'nautilus', label: 'Nautilus Shell' },
+    { x: 285, y: 432, kind: 'pearlClam', label: 'Giant Clam' },
+    { x: 425, y: 432, kind: 'waxSeal', label: 'Bathysphere Tag' },
+  ],
+  skyship: [
+    { x: 112, y: 86, kind: 'cloud', label: 'Cumulus Bank' },
+    { x: 280, y: 92, kind: 'dirigible', label: 'Distant Airship' },
+    { x: 448, y: 88, kind: 'balloon', label: 'Scout Balloon' },
+    { x: 100, y: 205, kind: 'signalFlag', label: 'Signal Pennants' },
+    { x: 225, y: 208, kind: 'propeller', label: 'Twin Propeller' },
+    { x: 350, y: 206, kind: 'barometer', label: 'Storm Barometer' },
+    { x: 465, y: 208, kind: 'cloudCompass', label: 'Drift Dial' },
+    { x: 96, y: 340, kind: 'turbine', label: 'Aether Turbine' },
+    { x: 215, y: 340, kind: 'anchorHook', label: 'Mooring Grapnel' },
+    { x: 335, y: 342, kind: 'gearCluster', label: 'Winch Gearwork' },
+    { x: 455, y: 340, kind: 'lantern', label: 'Beacon Lamp' },
+    { x: 145, y: 432, kind: 'blueprint', label: 'Hull Schematic' },
+    { x: 285, y: 432, kind: 'crate', label: 'Cargo Crate' },
+    { x: 425, y: 432, kind: 'waxSeal', label: 'Hangar Seal' },
+  ],
+};
 
 export function generateCase(actIndex, caseIndex) {
   const act = ACTS[actIndex % ACTS.length];
@@ -81,42 +130,18 @@ export function generateCase(actIndex, caseIndex) {
   const rng = mulberry32(seed);
 
   const primaryForger = pick(rng, ['phantom', 'tinker', 'mimic']);
-  const propPool = WORLD_PROPS[act.id] || WORLD_PROPS.horology;
+  const anchors = WORLD_ANCHORS[act.id] || WORLD_ANCHORS.horology;
+  const order = shuffle(rng, anchors);
+  const diffCount = Math.min(act.diffCount, anchors.length - 3);
 
-  // 5 columns x 4 rows = 20 non-overlapping slots
-  const cols = 5;
-  const rows = 4;
-  const marginX = 62;
-  const marginY = 66;
-  const stepX = (PLATE_W - marginX * 2) / (cols - 1);
-  const stepY = (PLATE_H - marginY * 2) / (rows - 1);
-
-  const slots = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      slots.push({
-        x: marginX + c * stepX + randRange(rng, -8, 8),
-        y: marginY + r * stepY + randRange(rng, -7, 7),
-        row: r,
-        col: c,
-      });
-    }
-  }
-
-  const slotOrder = shuffle(rng, slots);
-  const propCount = Math.min(slots.length, 16 + Math.floor(actIndex / 2));
-  const diffCount = Math.min(act.diffCount, propCount - 4);
-
-  // Bias ~55% of differences toward primaryForger so Saboteur deduction is fair and rewarding
   const props = [];
   const differences = [];
 
-  for (let i = 0; i < propCount; i++) {
-    const slot = slotOrder[i];
-    const kind = propPool[i % propPool.length];
+  for (let i = 0; i < order.length; i++) {
+    const anchor = order[i];
     const pair = pick(rng, COLOR_PAIRS);
-    const baseScale = randRange(rng, 0.88, 1.06);
-    const baseCount = randInt(rng, 4, 6);
+    const baseScale = randRange(rng, 0.92, 1.08);
+    const baseCount = randInt(rng, 3, 5);
     const baseDir = rng() > 0.5 ? 1 : -1;
     const baseShape = rng() > 0.5 ? 0 : 1;
 
@@ -124,11 +149,12 @@ export function generateCase(actIndex, caseIndex) {
     if (i < diffCount) {
       let category;
       if (rng() < 0.58) {
-        const cats = primaryForger === 'phantom'
-          ? ['missing', 'extra']
-          : primaryForger === 'tinker'
-            ? ['flip', 'count']
-            : ['color', 'shape'];
+        const cats =
+          primaryForger === 'phantom'
+            ? ['missing', 'extra']
+            : primaryForger === 'tinker'
+              ? ['flip', 'count']
+              : ['color', 'shape'];
         category = pick(rng, cats);
       } else {
         category = pick(rng, DIFF_CATEGORIES);
@@ -136,21 +162,21 @@ export function generateCase(actIndex, caseIndex) {
 
       const catVerb = {
         missing: 'Omission',
-        extra: 'Phantom Detail',
+        extra: 'Extra Detail',
         color: 'Pigment Shift',
-        flip: 'Orientation Flip',
+        flip: 'Flipped',
         count: 'Count Mismatch',
         shape: 'Motif Swap',
       }[category];
 
       diff = {
         id: `d-${actIndex}-${caseIndex}-${i}`,
-        x: slot.x,
-        y: slot.y,
-        radius: 34,
+        x: anchor.x,
+        y: anchor.y,
+        radius: 35,
         category,
         forger: forgerForCategory(category),
-        label: `${PROP_LABELS[kind] || kind} · ${catVerb}`,
+        label: `${anchor.label} · ${catVerb}`,
         found: false,
         foundAt: 0,
       };
@@ -158,9 +184,9 @@ export function generateCase(actIndex, caseIndex) {
     }
 
     props.push({
-      kind,
-      x: slot.x,
-      y: slot.y,
+      kind: anchor.kind,
+      x: anchor.x,
+      y: anchor.y,
       scale: baseScale,
       colorA: pair[0],
       colorB: pair[1],
@@ -172,7 +198,6 @@ export function generateCase(actIndex, caseIndex) {
     });
   }
 
-  // Sort top-to-bottom for clean painter's order
   props.sort((a, b) => a.y - b.y);
 
   return {
@@ -190,93 +215,196 @@ export function generateCase(actIndex, caseIndex) {
 
 export function drawPlateScene(ctx, scene, isSuspect, animTime) {
   const { act, props } = scene;
-  const pal = act.palette;
-
-  // 1. Rich backdrop gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, PLATE_H);
-  grad.addColorStop(0, pal.bgTop);
-  grad.addColorStop(1, pal.bgBot);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, PLATE_W, PLATE_H);
-
-  // 2. World-specific architectural framing & shelves
-  drawWorldBackdrop(ctx, act, pal, animTime, scene.seed);
-
-  // 3. Props in painter's order
+  drawWorldEnvironment(ctx, act, scene.seed, animTime);
   for (const prop of props) {
-    drawProp(ctx, prop, isSuspect, pal, animTime);
+    drawSceneProp(ctx, prop, isSuspect, act.palette, animTime);
   }
 }
 
-function drawWorldBackdrop(ctx, act, pal, animTime, seed) {
-  ctx.save();
-  // Warm top-down museum spotlight
-  const spot = ctx.createRadialGradient(PLATE_W / 2, 70, 20, PLATE_W / 2, 230, 340);
-  spot.addColorStop(0, 'rgba(255, 240, 200, 0.085)');
-  spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = spot;
-  ctx.fillRect(0, 0, PLATE_W, PLATE_H);
-
-  // Subtle archival alcove arch & blueprint lines
-  ctx.strokeStyle = 'rgba(255, 245, 220, 0.055)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(PLATE_W / 2, 160, 210, Math.PI, 0);
-  ctx.stroke();
-
-  for (let x = 28; x < PLATE_W; x += 56) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, PLATE_H);
-    ctx.stroke();
-  }
-  for (let y = 28; y < PLATE_H; y += 56) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(PLATE_W, y);
-    ctx.stroke();
-  }
-
-  // Horizontal display shelves aligned under the 4 prop rows
-  const shelfYs = [104, 220, 336, 452];
-  for (const sy of shelfYs) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    ctx.fillRect(20, sy + 5, PLATE_W - 40, 9);
-    ctx.fillStyle = pal.wood;
-    ctx.fillRect(20, sy, PLATE_W - 40, 7);
-    ctx.fillStyle = pal.trim;
-    ctx.globalAlpha = 0.42;
-    ctx.fillRect(20, sy, PLATE_W - 40, 1.5);
-    // Brass shelf brackets
-    ctx.fillRect(36, sy + 7, 6, 8);
-    ctx.fillRect(PLATE_W - 42, sy + 7, 6, 8);
-    ctx.globalAlpha = 1;
-  }
-
-  // Soft vignette
-  const vig = ctx.createRadialGradient(PLATE_W / 2, PLATE_H / 2, 140, PLATE_W / 2, PLATE_H / 2, 390);
-  vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.45)');
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, PLATE_W, PLATE_H);
-
-  // Subtle ambient motes (identical on both plates)
+function drawWorldEnvironment(ctx, act, seed, animTime) {
   const rng = mulberry32(seed ^ 0x9e3779b9);
-  ctx.fillStyle = pal.glow;
-  for (let i = 0; i < 18; i++) {
-    const bx = rng() * PLATE_W;
-    const by = rng() * PLATE_H;
-    const r = 1 + rng() * 1.6;
-    const drift = Math.sin(animTime * 0.9 + i) * 3;
-    ctx.globalAlpha = 0.14 + 0.08 * Math.sin(animTime * 1.5 + i * 2);
+  ctx.save();
+
+  if (act.id === 'horology') {
+    // Warm sunlit/amber workshop wall + arched twilight window + oak workbench
+    const wall = ctx.createLinearGradient(0, 0, 0, 310);
+    wall.addColorStop(0, '#3b2b1d');
+    wall.addColorStop(1, '#593e28');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, PLATE_W, 310);
+
+    // Wainscoting panels
+    ctx.strokeStyle = 'rgba(212, 168, 83, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let x = 20; x < PLATE_W - 20; x += 65) {
+      ctx.strokeRect(x, 195, 52, 95);
+    }
+
+    // Center arched window
+    ctx.fillStyle = '#182642';
     ctx.beginPath();
-    ctx.arc(bx + drift, by, r, 0, Math.PI * 2);
+    ctx.arc(280, 118, 66, Math.PI, 0);
+    ctx.lineTo(346, 190);
+    ctx.lineTo(214, 190);
+    ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#c89b4b';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Window mullions
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(280, 52);
+    ctx.lineTo(280, 190);
+    ctx.moveTo(214, 125);
+    ctx.lineTo(346, 125);
+    ctx.stroke();
+
+    // Oak workbench & shelf
+    ctx.fillStyle = '#734a28';
+    ctx.fillRect(0, 295, PLATE_W, 195);
+    ctx.fillStyle = '#8f5d34';
+    ctx.fillRect(0, 295, PLATE_W, 14);
+    ctx.fillStyle = '#4a2e16';
+    ctx.fillRect(0, 385, PLATE_W, 105);
+  } else if (act.id === 'botanical') {
+    // Bright sunlit conservatory sky + glasshouse mullions + garden terrace
+    const sky = ctx.createLinearGradient(0, 0, 0, 280);
+    sky.addColorStop(0, '#5ba4cf');
+    sky.addColorStop(0.65, '#a8dadc');
+    sky.addColorStop(1, '#d8f3dc');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, PLATE_W, 280);
+
+    // Glasshouse iron arches
+    ctx.strokeStyle = '#2d4a3e';
+    ctx.lineWidth = 3;
+    for (let x = 0; x <= PLATE_W; x += 93) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 275);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(280, 260, 250, Math.PI, 0);
+    ctx.stroke();
+
+    // Lush rolling hedge + stone terrace
+    ctx.fillStyle = '#2d6a4f';
+    ctx.fillRect(0, 250, PLATE_W, 55);
+    ctx.fillStyle = '#40916c';
+    for (let x = 20; x < PLATE_W; x += 52) {
+      ctx.beginPath();
+      ctx.arc(x, 256, 30, Math.PI, 0);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#b79d7b';
+    ctx.fillRect(0, 295, PLATE_W, 195);
+    ctx.fillStyle = '#cbb392';
+    ctx.fillRect(0, 295, PLATE_W, 16);
+    ctx.fillStyle = '#8b7355';
+    ctx.fillRect(0, 390, PLATE_W, 100);
+  } else if (act.id === 'observatory') {
+    // Deep indigo starlit sky + brass dome ribs + slate floor
+    const sky = ctx.createLinearGradient(0, 0, 0, 295);
+    sky.addColorStop(0, '#0b132b');
+    sky.addColorStop(0.6, '#1c2541');
+    sky.addColorStop(1, '#3a506b');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, PLATE_W, 295);
+
+    // Twinkling stars
+    ctx.fillStyle = '#fef3c7';
+    for (let i = 0; i < 42; i++) {
+      ctx.globalAlpha = 0.4 + 0.5 * Math.sin(animTime * 2 + i);
+      ctx.beginPath();
+      ctx.arc(rng() * PLATE_W, rng() * 240, 0.8 + rng() * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Observatory balcony rail & floor
+    ctx.fillStyle = '#273043';
+    ctx.fillRect(0, 285, PLATE_W, 205);
+    ctx.fillStyle = '#917440';
+    ctx.fillRect(0, 285, PLATE_W, 10);
+    ctx.fillStyle = '#1b2232';
+    ctx.fillRect(0, 390, PLATE_W, 100);
+  } else if (act.id === 'apothecary') {
+    // Warm plum-and-stone apothecary + timber shelves
+    const wall = ctx.createLinearGradient(0, 0, 0, 300);
+    wall.addColorStop(0, '#2a1834');
+    wall.addColorStop(1, '#43254f');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, PLATE_W, 300);
+
+    // Wooden apothecary shelf at y=252
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(28, 250, PLATE_W - 56, 12);
+    ctx.fillStyle = '#d4a853';
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(28, 250, PLATE_W - 56, 2);
+    ctx.globalAlpha = 1;
+
+    // Stone counter
+    ctx.fillStyle = '#3b2d44';
+    ctx.fillRect(0, 305, PLATE_W, 185);
+    ctx.fillStyle = '#564363';
+    ctx.fillRect(0, 305, PLATE_W, 14);
+  } else if (act.id === 'bathysphere') {
+    // Sunlit turquoise ocean + sandy seabed
+    const sea = ctx.createLinearGradient(0, 0, 0, 340);
+    sea.addColorStop(0, '#16697a');
+    sea.addColorStop(0.6, '#0f4c5c');
+    sea.addColorStop(1, '#082d38');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, 0, PLATE_W, 340);
+
+    // Light shafts
+    ctx.fillStyle = 'rgba(165, 243, 252, 0.08)';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(80 + i * 120, 0);
+      ctx.lineTo(130 + i * 120, 0);
+      ctx.lineTo(200 + i * 110, 330);
+      ctx.lineTo(110 + i * 110, 330);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Sandy seabed
+    ctx.fillStyle = '#c2a878';
+    ctx.beginPath();
+    ctx.moveTo(0, 325);
+    ctx.quadraticCurveTo(180, 305, 360, 325);
+    ctx.quadraticCurveTo(470, 338, PLATE_W, 318);
+    ctx.lineTo(PLATE_W, PLATE_H);
+    ctx.lineTo(0, PLATE_H);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // Skyship Hangar: golden-hour sunset sky + hangar deck
+    const sky = ctx.createLinearGradient(0, 0, 0, 300);
+    sky.addColorStop(0, '#3d2c5e');
+    sky.addColorStop(0.55, '#b55464');
+    sky.addColorStop(1, '#f4a261');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, PLATE_W, 300);
+
+    // Timber gantry & deck
+    ctx.fillStyle = '#4a3228';
+    ctx.fillRect(0, 295, PLATE_W, 195);
+    ctx.fillStyle = '#6e4a3a';
+    ctx.fillRect(0, 295, PLATE_W, 14);
+    ctx.fillStyle = '#2e1f19';
+    ctx.fillRect(0, 390, PLATE_W, 100);
   }
+
   ctx.restore();
 }
 
-function drawProp(ctx, prop, isSuspect, pal, animTime) {
+function drawSceneProp(ctx, prop, isSuspect, pal, animTime) {
   const cat = isSuspect && prop.diff ? prop.diff.category : null;
   const color = cat === 'color' ? prop.colorB : prop.colorA;
   const count = cat === 'count' ? prop.count + 2 : prop.count;
@@ -289,21 +417,23 @@ function drawProp(ctx, prop, isSuspect, pal, animTime) {
   ctx.translate(prop.x, prop.y);
   ctx.scale(prop.scale * dir, prop.scale);
 
-  // Soft contact shadow on shelf
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  // Soft grounded shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(0, 26, 26, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 28, 26, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
   switch (prop.kind) {
-    case 'pocketWatch':
+    case 'wallClock':
     case 'pendulumClock':
+    case 'pocketWatch':
     case 'lunarDial':
       drawTimepiece(ctx, color, count, shape, omitDetail, animTime);
       break;
     case 'gearCluster':
     case 'astrolabe':
     case 'turbine':
+    case 'orrery':
       drawGearwork(ctx, color, count, shape, omitDetail, pal.trim);
       break;
     case 'oilVial':
@@ -311,25 +441,35 @@ function drawProp(ctx, prop, isSuspect, pal, animTime) {
     case 'crystalFlask':
     case 'eyeJar':
     case 'bellJar':
+    case 'hourglass':
       drawVessel(ctx, color, count, shape, omitDetail);
       break;
     case 'orchidPot':
     case 'fernFrond':
     case 'terrarium':
     case 'mushroom':
+    case 'hangingFern':
+    case 'flowerBed':
+    case 'herbBundle':
       drawBotanical(ctx, color, count, shape, omitDetail);
       break;
     case 'butterflyPin':
     case 'jellyfish':
     case 'nautilus':
     case 'coralBranch':
-      drawBioSpecimen(ctx, color, count, shape, omitDetail);
+    case 'bird':
+    case 'fish':
+    case 'fishSchool':
+    case 'owl':
+    case 'pearlClam':
+      drawCreature(ctx, color, count, shape, omitDetail);
       break;
     case 'telescope':
     case 'caliper':
     case 'sextant':
     case 'anchorHook':
     case 'wateringCan':
+    case 'scales':
       drawInstrument(ctx, color, count, shape, omitDetail, pal.trim);
       break;
     case 'starChart':
@@ -338,33 +478,48 @@ function drawProp(ctx, prop, isSuspect, pal, animTime) {
     case 'pressureGauge':
     case 'barometer':
     case 'cloudCompass':
-      drawDial(ctx, color, count, shape, omitDetail, pal.trim);
+    case 'globe':
+    case 'moonSky':
+    case 'planet':
+    case 'sunDisk':
+    case 'starCluster':
+      drawCelestialOrDial(ctx, color, count, shape, omitDetail, pal.trim);
       break;
     case 'dirigible':
+    case 'balloon':
     case 'propeller':
     case 'signalFlag':
     case 'divingHelm':
     case 'porthole':
-      drawAeronautic(ctx, color, count, shape, omitDetail, pal.trim);
+      drawCraft(ctx, color, count, shape, omitDetail, pal.trim);
+      break;
+    case 'cloud':
+      drawCloud(ctx, color, count, shape, omitDetail);
+      break;
+    case 'bookStack':
+    case 'blueprint':
+    case 'runeScroll':
+    case 'crate':
+    case 'treasureChest':
+      drawTomeOrChest(ctx, color, count, shape, omitDetail, pal.trim);
       break;
     default:
-      drawCurio(ctx, color, count, shape, omitDetail, pal.trim);
+      drawLanternOrLamp(ctx, color, count, shape, omitDetail, pal.trim);
       break;
   }
 
-  // Extra phantom detail (always crisp & unmistakable on Suspect when category === 'extra')
   if (addExtra) {
     ctx.save();
     ctx.fillStyle = '#fbbf24';
     ctx.strokeStyle = '#1f160c';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(19, -18, 6.5, 0, Math.PI * 2);
+    ctx.arc(20, -18, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fffbeb';
     ctx.beginPath();
-    ctx.arc(17.5, -19.5, 2, 0, Math.PI * 2);
+    ctx.arc(18.5, -19.5, 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -373,14 +528,12 @@ function drawProp(ctx, prop, isSuspect, pal, animTime) {
 }
 
 function drawTimepiece(ctx, color, count, shape, omitDetail, animTime) {
-  // Top fob ring
   ctx.strokeStyle = '#d4a853';
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(0, -28, 6, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Case
   ctx.fillStyle = '#292117';
   ctx.strokeStyle = '#d4a853';
   ctx.lineWidth = 3.5;
@@ -389,40 +542,36 @@ function drawTimepiece(ctx, color, count, shape, omitDetail, animTime) {
   ctx.fill();
   ctx.stroke();
 
-  // Inner dial
-  ctx.fillStyle = '#f4ead2';
+  ctx.fillStyle = '#f8f0dc';
   ctx.beginPath();
   ctx.arc(0, 0, 18.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hour ticks (count changes!)
   ctx.strokeStyle = '#3b2c1a';
   ctx.lineWidth = 1.8;
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+  for (let i = 0; i < count + 1; i++) {
+    const a = (i / (count + 1)) * Math.PI * 2 - Math.PI / 2;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * 13.5, Math.sin(a) * 13.5);
     ctx.lineTo(Math.cos(a) * 17, Math.sin(a) * 17);
     ctx.stroke();
   }
 
-  // Central gem / motif (shape changes)
   ctx.fillStyle = color;
   if (shape === 0) {
     ctx.beginPath();
-    ctx.arc(0, 6, 4, 0, Math.PI * 2);
+    ctx.arc(0, 7, 4, 0, Math.PI * 2);
     ctx.fill();
   } else {
     ctx.beginPath();
-    ctx.moveTo(0, 2);
-    ctx.lineTo(4.5, 6.5);
+    ctx.moveTo(0, 3);
+    ctx.lineTo(4.5, 7);
     ctx.lineTo(0, 11);
-    ctx.lineTo(-4.5, 6.5);
+    ctx.lineTo(-4.5, 7);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Hands (minute hand omitted if omitDetail)
   ctx.strokeStyle = '#1e160e';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
@@ -442,11 +591,10 @@ function drawTimepiece(ctx, color, count, shape, omitDetail, animTime) {
 }
 
 function drawGearwork(ctx, color, count, shape, omitDetail, trim) {
-  const teeth = count + 3;
+  const teeth = count + 4;
   ctx.fillStyle = color;
   ctx.strokeStyle = '#1c150c';
   ctx.lineWidth = 2;
-
   ctx.beginPath();
   for (let i = 0; i < teeth * 2; i++) {
     const r = i % 2 === 0 ? 25 : 19;
@@ -460,13 +608,11 @@ function drawGearwork(ctx, color, count, shape, omitDetail, trim) {
   ctx.fill();
   ctx.stroke();
 
-  // Inner cutout
   ctx.fillStyle = '#18130e';
   ctx.beginPath();
   ctx.arc(0, 0, 11, 0, Math.PI * 2);
   ctx.fill();
 
-  // Center hub
   ctx.fillStyle = trim;
   if (shape === 0) {
     ctx.beginPath();
@@ -486,7 +632,6 @@ function drawGearwork(ctx, color, count, shape, omitDetail, trim) {
 }
 
 function drawVessel(ctx, color, count, shape, omitDetail) {
-  // Cork stopper
   if (!omitDetail) {
     ctx.fillStyle = '#b45309';
     ctx.strokeStyle = '#1c1208';
@@ -494,15 +639,12 @@ function drawVessel(ctx, color, count, shape, omitDetail) {
     ctx.fillRect(-5, -28, 10, 8);
     ctx.strokeRect(-5, -28, 10, 8);
   }
-
-  // Neck
-  ctx.fillStyle = 'rgba(220, 240, 255, 0.22)';
-  ctx.strokeStyle = 'rgba(244, 234, 210, 0.75)';
+  ctx.fillStyle = 'rgba(220, 240, 255, 0.25)';
+  ctx.strokeStyle = 'rgba(244, 234, 210, 0.85)';
   ctx.lineWidth = 2;
   ctx.fillRect(-6, -20, 12, 10);
   ctx.strokeRect(-6, -20, 12, 10);
 
-  // Body (round vs triangular)
   ctx.beginPath();
   if (shape === 0) {
     ctx.arc(0, 6, 19, 0, Math.PI * 2);
@@ -513,20 +655,17 @@ function drawVessel(ctx, color, count, shape, omitDetail) {
     ctx.lineTo(-22, 22);
     ctx.closePath();
   }
-  ctx.fillStyle = 'rgba(220, 240, 255, 0.16)';
+  ctx.fillStyle = 'rgba(220, 240, 255, 0.2)';
   ctx.fill();
   ctx.stroke();
 
-  // Glowing liquid inside
   ctx.save();
   ctx.clip();
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.88;
   ctx.fillRect(-24, 3, 48, 26);
-
-  // Bubbles (count)
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = 0.65;
+  ctx.globalAlpha = 0.7;
   for (let i = 0; i < Math.min(count, 6); i++) {
     ctx.beginPath();
     ctx.arc(-10 + i * 4.5, 13 - (i % 2) * 5, 1.8, 0, Math.PI * 2);
@@ -536,7 +675,6 @@ function drawVessel(ctx, color, count, shape, omitDetail) {
 }
 
 function drawBotanical(ctx, color, count, shape, omitDetail) {
-  // Terracotta / brass pot
   ctx.fillStyle = '#92400e';
   ctx.strokeStyle = '#1f1208';
   ctx.lineWidth = 2;
@@ -549,34 +687,29 @@ function drawBotanical(ctx, color, count, shape, omitDetail) {
   ctx.fill();
   ctx.stroke();
 
-  // Stems & leaves
-  ctx.strokeStyle = '#34d399';
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = '#15803d';
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
   ctx.moveTo(0, 4);
   ctx.quadraticCurveTo(6, -8, 0, -20);
   ctx.stroke();
 
   if (!omitDetail) {
-    ctx.fillStyle = '#10b981';
+    ctx.fillStyle = '#22c55e';
     ctx.beginPath();
-    ctx.ellipse(-9, -4, 8, 4, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(-10, -4, 8, 4, -0.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Petals / caps (count + color + shape)
-  const petals = Math.min(count, 7);
+  const petals = Math.min(count + 1, 7);
   ctx.fillStyle = color;
   for (let i = 0; i < petals; i++) {
     const a = (i / petals) * Math.PI * 2;
     const px = Math.cos(a) * 10;
     const py = -18 + Math.sin(a) * 8;
     ctx.beginPath();
-    if (shape === 0) {
-      ctx.arc(px, py, 5, 0, Math.PI * 2);
-    } else {
-      ctx.ellipse(px, py, 6.5, 3.5, a, 0, Math.PI * 2);
-    }
+    if (shape === 0) ctx.arc(px, py, 5, 0, Math.PI * 2);
+    else ctx.ellipse(px, py, 6.5, 3.5, a, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -586,12 +719,10 @@ function drawBotanical(ctx, color, count, shape, omitDetail) {
   ctx.fill();
 }
 
-function drawBioSpecimen(ctx, color, count, shape, omitDetail) {
-  // Wings or bells
+function drawCreature(ctx, color, count, shape, omitDetail) {
   ctx.fillStyle = color;
   ctx.strokeStyle = '#1b140d';
   ctx.lineWidth = 2;
-
   if (shape === 0) {
     ctx.beginPath();
     ctx.ellipse(-12, -4, 13, 17, -0.35, 0, Math.PI * 2);
@@ -610,7 +741,6 @@ function drawBioSpecimen(ctx, color, count, shape, omitDetail) {
     ctx.stroke();
   }
 
-  // Spots (count)
   ctx.fillStyle = '#fef3c7';
   for (let i = 0; i < Math.min(count, 6); i++) {
     const side = i % 2 === 0 ? -1 : 1;
@@ -619,10 +749,9 @@ function drawBioSpecimen(ctx, color, count, shape, omitDetail) {
     ctx.fill();
   }
 
-  // Antennae / tail
   if (!omitDetail) {
-    ctx.strokeStyle = '#f4ead2';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-2, -16);
     ctx.quadraticCurveTo(-8, -26, -12, -25);
@@ -634,19 +763,15 @@ function drawBioSpecimen(ctx, color, count, shape, omitDetail) {
 
 function drawInstrument(ctx, color, count, shape, omitDetail, trim) {
   ctx.save();
-  ctx.rotate(-0.4);
-  // Barrel
+  ctx.rotate(-0.35);
   ctx.fillStyle = trim;
   ctx.strokeStyle = '#1c150c';
   ctx.lineWidth = 2;
   ctx.fillRect(-24, -7, 46, 14);
   ctx.strokeRect(-24, -7, 46, 14);
-
-  // Colored grip band
   ctx.fillStyle = color;
   ctx.fillRect(-8, -7, 16, 14);
 
-  // Brass rings (count)
   ctx.strokeStyle = '#fef3c7';
   ctx.lineWidth = 1.5;
   for (let i = 0; i < Math.min(count, 5); i++) {
@@ -657,7 +782,6 @@ function drawInstrument(ctx, color, count, shape, omitDetail, trim) {
     ctx.stroke();
   }
 
-  // Lens / tip
   if (!omitDetail) {
     ctx.fillStyle = shape === 0 ? '#38bdf8' : '#a7f3d0';
     ctx.beginPath();
@@ -668,18 +792,17 @@ function drawInstrument(ctx, color, count, shape, omitDetail, trim) {
   ctx.restore();
 }
 
-function drawDial(ctx, color, count, shape, omitDetail, trim) {
+function drawCelestialOrDial(ctx, color, count, shape, omitDetail, trim) {
   ctx.fillStyle = '#181410';
   ctx.strokeStyle = trim;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(0, 0, 23, 0, Math.PI * 2);
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Star/compass points (count)
   ctx.fillStyle = color;
-  const pts = Math.min(count, 8);
+  const pts = Math.min(count + 1, 8);
   for (let i = 0; i < pts; i++) {
     const a = (i / pts) * Math.PI * 2;
     ctx.beginPath();
@@ -690,7 +813,6 @@ function drawDial(ctx, color, count, shape, omitDetail, trim) {
     ctx.fill();
   }
 
-  // Center jewel
   ctx.fillStyle = '#fef3c7';
   if (shape === 0) {
     ctx.beginPath();
@@ -700,7 +822,6 @@ function drawDial(ctx, color, count, shape, omitDetail, trim) {
     ctx.fillRect(-4.5, -4.5, 9, 9);
   }
 
-  // Needle
   if (!omitDetail) {
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 2.5;
@@ -711,30 +832,24 @@ function drawDial(ctx, color, count, shape, omitDetail, trim) {
   }
 }
 
-function drawAeronautic(ctx, color, count, shape, omitDetail, trim) {
-  // Hull / frame
+function drawCraft(ctx, color, count, shape, omitDetail, trim) {
   ctx.fillStyle = color;
   ctx.strokeStyle = '#1f160c';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  if (shape === 0) {
-    ctx.ellipse(0, -4, 26, 14, 0, 0, Math.PI * 2);
-  } else {
-    ctx.roundRect(-24, -18, 48, 28, 6);
-  }
+  if (shape === 0) ctx.ellipse(0, -4, 26, 14, 0, 0, Math.PI * 2);
+  else ctx.roundRect(-24, -18, 48, 28, 6);
   ctx.fill();
   ctx.stroke();
 
-  // Portholes / rivets (count)
   ctx.fillStyle = '#fef3c7';
-  const holes = Math.min(count, 6);
+  const holes = Math.min(count + 1, 6);
   for (let i = 0; i < holes; i++) {
     ctx.beginPath();
     ctx.arc(-15 + i * 6, -4, 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Gondola / tail fin
   if (!omitDetail) {
     ctx.fillStyle = trim;
     ctx.fillRect(-10, 11, 20, 7);
@@ -742,36 +857,75 @@ function drawAeronautic(ctx, color, count, shape, omitDetail, trim) {
   }
 }
 
-function drawCurio(ctx, color, count, shape, omitDetail, trim) {
+function drawCloud(ctx, color, count, shape, omitDetail) {
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(30, 41, 59, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(-14, 4, 12, 0, Math.PI * 2);
+  ctx.arc(0, -4, 15, 0, Math.PI * 2);
+  ctx.arc(15, 4, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (!omitDetail) {
+    ctx.fillStyle = color;
+    for (let i = 0; i < Math.min(count, 4); i++) {
+      ctx.beginPath();
+      ctx.arc(-12 + i * 8, 18, shape === 0 ? 2.5 : 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawTomeOrChest(ctx, color, count, shape, omitDetail, trim) {
+  const n = Math.min(count, 4);
+  for (let i = 0; i < n; i++) {
+    const y = 12 - i * 9;
+    ctx.fillStyle = i % 2 === 0 ? color : trim;
+    ctx.strokeStyle = '#1f160c';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-22, y, 44, 8, shape === 0 ? 3 : 0);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (!omitDetail) {
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(0, -14, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawLanternOrLamp(ctx, color, count, shape, omitDetail, trim) {
+  ctx.fillStyle = trim;
+  ctx.fillRect(-10, 16, 20, 6);
+  ctx.fillRect(-3, -4, 6, 20);
+
   ctx.fillStyle = color;
-  ctx.strokeStyle = '#1f160c';
+  ctx.strokeStyle = '#1c150c';
   ctx.lineWidth = 2;
   ctx.beginPath();
   if (shape === 0) {
-    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.moveTo(-18, -2);
+    ctx.lineTo(18, -2);
+    ctx.lineTo(11, -18);
+    ctx.lineTo(-11, -18);
+    ctx.closePath();
   } else {
-    ctx.moveTo(0, -22);
-    ctx.lineTo(20, 0);
-    ctx.lineTo(0, 22);
-    ctx.lineTo(-20, 0);
+    ctx.arc(0, -10, 14, Math.PI, 0);
     ctx.closePath();
   }
   ctx.fill();
   ctx.stroke();
 
-  // Embossed rings / notches (count)
-  ctx.strokeStyle = trim;
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i < Math.min(count, 5); i++) {
-    ctx.beginPath();
-    ctx.arc(0, 0, 5 + i * 3, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
   if (!omitDetail) {
-    ctx.fillStyle = '#fffbeb';
-    ctx.beginPath();
-    ctx.arc(0, -14, 4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    for (let i = 0; i < Math.min(count, 4); i++) {
+      ctx.beginPath();
+      ctx.arc(-9 + i * 6, 4, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
