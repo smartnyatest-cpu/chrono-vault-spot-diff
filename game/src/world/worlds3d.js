@@ -56,8 +56,8 @@ const PALETTES = [
   ['#e07a5f', '#2ec4b6'],
   ['#3d5a80', '#f4a261'],
   ['#e76f51', '#38bdf8'],
-  ['#9b5de5', '#00bbf9'],
-  ['#f59e0b', '#ec4899'],
+  ['#4a6b8a', '#d9a441'],
+  ['#d98a36', '#3d7a74'],
 ];
 
 // 28 curated 3D turntable positions (inner, mid, outer rim, front, sides, and back)

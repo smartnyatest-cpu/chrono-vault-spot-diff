@@ -85,9 +85,14 @@ function buildPropMesh(prop, isSuspect) {
   const g = new THREE.Group();
 
   const isBlank = cat === 'blank';
+  const isFaded = cat === 'faded';
   const isPattern = cat === 'pattern';
-  const color = isBlank ? '#e2e8f0' : cat === 'color' || cat === 'swapped' ? prop.colorB : cat === 'greyed' ? '#64748b' : prop.colorA;
-  const opacity = cat === 'faded' ? 0.38 : 1;
+  const color = isBlank ? '#e2e8f0'
+    : isFaded ? '#d9d2c5'
+    : cat === 'color' || cat === 'swapped' ? prop.colorB
+    : cat === 'greyed' ? '#64748b'
+    : prop.colorA;
+  const opacity = 1;
 
   const ctx = {
     cat,
@@ -95,12 +100,12 @@ function buildPropMesh(prop, isSuspect) {
     opacity,
     omitTop: cat === 'missing',
     countMod: cat === 'count' ? prop.count + 2 : prop.count,
-    baseMat: getMat(color, { opacity, tex: isPattern ? 'stripe' : '' }),
-    trimMat: getMat(isBlank ? '#cbd5e1' : '#fef3c7', { opacity }),
-    darkMat: getMat(isBlank ? '#94a3b8' : '#29211a', { opacity }),
+    baseMat: getMat(color, { opacity, rough: isFaded ? 0.94 : undefined, tex: isPattern ? 'stripe' : '' }),
+    trimMat: getMat(isBlank ? '#cbd5e1' : isFaded ? '#d6cfc2' : '#fef3c7', { opacity, rough: isFaded ? 0.94 : undefined }),
+    darkMat: getMat(isBlank ? '#94a3b8' : isFaded ? '#7d7468' : '#29211a', { opacity, rough: isFaded ? 0.94 : undefined }),
     glowMat: getMat(
-      cat === 'light' ? '#1e293b' : cat === 'phase' ? '#38bdf8' : '#fde047',
-      { emissive: cat === 'light' ? undefined : cat === 'phase' ? '#0284c7' : '#f59e0b', opacity },
+      cat === 'light' ? '#1e293b' : cat === 'phase' ? '#38bdf8' : isFaded ? '#e5dec9' : '#fde047',
+      { emissive: cat === 'light' || isFaded ? undefined : cat === 'phase' ? '#0284c7' : '#f59e0b', opacity },
     ),
   };
 

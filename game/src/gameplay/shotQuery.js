@@ -38,14 +38,10 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
     const diffs = state.scene.differences;
     const count = Math.min(foundN, diffs.length - 2);
 
-    // Prioritize visible front-facing differences for clean cover composition
-    const ordered = shot === 'play'
-      ? [...diffs.filter((d) => d.zone !== 'back'), ...diffs.filter((d) => d.zone === 'back')]
-      : [...diffs.filter((d) => d.zone === 'back'), ...diffs.filter((d) => d.zone !== 'back')];
-
+    // Sequential findings (1, 2, 3...) so HUD pips, numbered rings, and Evidence Log align
     for (let i = 0; i < count; i++) {
-      ordered[i].found = true;
-      ordered[i].foundAt = 0;
+      diffs[i].found = true;
+      diffs[i].foundAt = 0;
       state.score += 250 * (i + 1);
     }
 
@@ -62,7 +58,7 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
       state.uvTarget = null;
       state.skyPreset = 'daylight';
     } else {
-      // 2-backside.jpg showcases 180-deg 3D turntable rotation + 2.5x Loupe + UV Lens
+      // 2-backside.jpg showcases 180-deg 3D turntable rotation + non-overlapping 2.5x Loupe + UV Lens
       state.turntableYaw = state.targetYaw = 3.15;
       state.skyPreset = 'sunset';
 
@@ -70,21 +66,49 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
       stage.camera.lookAt(0, 0.2, 0);
       stage.camera.updateMatrixWorld(true);
 
-      const unfound = diffs.filter((d) => !d.found && !d.cleaned);
-      const loupeDiff = unfound.find((d) => d.zone === 'back') || unfound[0];
-      const uvDiff = unfound.find((d) => d !== loupeDiff) || unfound[0];
+      const foundPts = diffs
+        .slice(0, count)
+        .map((d) => stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw, true))
+        .filter(Boolean);
 
-      state.loupeActive = Boolean(loupeDiff);
-      state.uvTarget = uvDiff || null;
-      if (loupeDiff) {
-        const rpFocus = stage.projectDiffToPlate(loupeDiff, RIGHT_RECT, state.turntableYaw, true);
-        if (rpFocus) {
-          state.loupeRel = {
-            u: Math.max(0.16, Math.min(0.84, (rpFocus.x - RIGHT_RECT.x) / RIGHT_RECT.w)),
-            v: Math.max(0.18, Math.min(0.82, (rpFocus.y - RIGHT_RECT.y) / RIGHT_RECT.h)),
-          };
-        }
-      }
+      const solidKinds = new Set(['toppled', 'pattern', 'count', 'shape', 'rotated', 'tilted']);
+      const candidates = diffs
+        .slice(count)
+        .map((diff) => {
+          const p = stage.projectDiffToPlate(diff, RIGHT_RECT, state.turntableYaw, true);
+          if (!p) return null;
+          const u = (p.x - RIGHT_RECT.x) / RIGHT_RECT.w;
+          const v = (p.y - RIGHT_RECT.y) / RIGHT_RECT.h;
+          const minDistToFound = foundPts.length > 0
+            ? Math.min(...foundPts.map((fp) => Math.hypot(p.x - fp.x, p.y - fp.y)))
+            : 999;
+          const inSafeFrame = u >= 0.16 && u <= 0.84 && v >= 0.20 && v <= 0.82;
+          return { diff, p, u, v, minDistToFound, inSafeFrame, isSolid: solidKinds.has(diff.category) };
+        })
+        .filter(Boolean);
+
+      const safeCandidates = candidates.filter((c) => c.inSafeFrame);
+      const pool = safeCandidates.length > 0 ? safeCandidates : candidates;
+      pool.sort((a, b) => {
+        const aClear = a.minDistToFound >= 115 ? 1 : 0;
+        const bClear = b.minDistToFound >= 115 ? 1 : 0;
+        if (aClear !== bClear) return bClear - aClear;
+        if (a.isSolid !== b.isSolid) return (b.isSolid ? 1 : 0) - (a.isSolid ? 1 : 0);
+        return b.minDistToFound - a.minDistToFound;
+      });
+
+      const loupeCand = pool[0] || null;
+      state.loupeActive = Boolean(loupeCand);
+      state.loupeRel = loupeCand ? { u: loupeCand.u, v: loupeCand.v } : null;
+
+      const uvPool = candidates
+        .filter((c) => {
+          if (!loupeCand || c.diff === loupeCand.diff) return false;
+          const distToLoupe = Math.hypot(c.p.x - loupeCand.p.x, c.p.y - loupeCand.p.y);
+          return distToLoupe >= 110 && c.minDistToFound >= 95;
+        })
+        .sort((a, b) => b.minDistToFound - a.minDistToFound);
+      state.uvTarget = uvPool[0] ? uvPool[0].diff : null;
     }
   }
   onSyncHud();
