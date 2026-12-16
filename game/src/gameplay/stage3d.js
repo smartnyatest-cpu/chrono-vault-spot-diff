@@ -1,82 +1,156 @@
 /**
- * Dual-plate Canvas 2D renderer: numbered wax-ring markers, UV Spectrum Lamp,
- * 2.4x Magnifier Loupe, Burning Center Candle, Restorer Swab, Forger's Log & Slip Cards.
+ * Dual-turntable Three.js WebGL stage + 2D HUD/marker overlay renderer.
+ * Synchronizes 360-degree rotation (Q/E or drag), projects 3D difference markers,
+ * and renders Restorer Swab, UV/X-Ray lens, Burning Candle, Log, and Slip Cards.
  */
 
+import * as THREE from 'three';
 import { FORGERS, tallyForgerEvidence } from '../core/differences.js';
-import { drawPlateScene, PLATE_H, PLATE_W } from '../world/worlds.js';
-import { renderCodexCanvas, renderGalleryCanvas } from './codex.js';
+import { buildDioramaGroup } from '../world/dioramaBuilder.js';
 
-export const LEFT_RECT = { x: 46, y: 42, w: PLATE_W, h: PLATE_H };
-export const RIGHT_RECT = { x: 674, y: 42, w: PLATE_W, h: PLATE_H };
+export const LEFT_RECT = { x: 46, y: 42, w: 560, h: 490 };
+export const RIGHT_RECT = { x: 674, y: 42, w: 560, h: 490 };
 
-export class GameRenderer {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.leftBuf = document.createElement('canvas');
-    this.leftBuf.width = PLATE_W;
-    this.leftBuf.height = PLATE_H;
-    this.rightBuf = document.createElement('canvas');
-    this.rightBuf.width = PLATE_W;
-    this.rightBuf.height = PLATE_H;
+export class Stage3D {
+  constructor(webglCanvas, overlayCanvas) {
+    this.webglCanvas = webglCanvas;
+    this.overlayCanvas = overlayCanvas;
+    this.ctx = overlayCanvas.getContext('2d');
+
+    this.renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer.setSize(1280, 680, false);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setScissorTest(true);
+
+    this.camera = new THREE.PerspectiveCamera(38, 560 / 490, 0.1, 60);
+    this.camera.position.set(0, 5.2, 8.6);
+    this.camera.lookAt(0, 0.35, 0);
+
+    this.leftScene = this.createLitScene();
+    this.rightScene = this.createLitScene();
+    this.leftGroup = null;
+    this.rightGroup = null;
+  }
+
+  createLitScene() {
+    const s = new THREE.Scene();
+    s.add(new THREE.HemisphereLight(0xfff5e0, 0x1e293b, 0.85));
+    const sun = new THREE.DirectionalLight(0xfff3d6, 1.35);
+    sun.position.set(5, 9, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    s.add(sun);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    rim.position.set(-5, 4, -6);
+    s.add(rim);
+    return s;
+  }
+
+  loadDiorama(sceneData) {
+    if (this.leftGroup) this.leftScene.remove(this.leftGroup);
+    if (this.rightGroup) this.rightScene.remove(this.rightGroup);
+    this.leftGroup = buildDioramaGroup(sceneData, false);
+    this.rightGroup = buildDioramaGroup(sceneData, true);
+    this.leftScene.add(this.leftGroup);
+    this.rightScene.add(this.rightGroup);
+  }
+
+  projectDiffToPlate(diff, rect, yaw) {
+    if (!this.leftGroup) return null;
+    const v = new THREE.Vector3(diff.x, diff.y, diff.z);
+    v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    v.project(this.camera);
+    return {
+      x: rect.x + (v.x * 0.5 + 0.5) * rect.w,
+      y: rect.y + (-v.y * 0.5 + 0.5) * rect.h,
+      depth: v.z,
+    };
   }
 
   render(state, nowSec) {
+    const W = 1280;
+    const H = 680;
     const ctx = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    if (state.viewMode === 'gallery') {
-      renderGalleryCanvas(ctx, W, H);
+    // Draw dark museum backdrop on overlay (WebGL renders inside the two viewports)
+    if (state.viewMode === 'gallery' || state.viewMode === 'codex') {
+      this.renderer.setScissor(0, 0, W, H);
+      this.renderer.setViewport(0, 0, W, H);
+      this.renderer.setClearColor(0x120f0b, 1);
+      this.renderer.clear();
       return;
     }
-    if (state.viewMode === 'codex') {
-      renderCodexCanvas(ctx, W, H);
-      return;
+
+    // Clear WebGL frame
+    this.renderer.setScissor(0, 0, W, H);
+    this.renderer.setViewport(0, 0, W, H);
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.clear();
+
+    if (!state.scene || !this.leftGroup || !this.rightGroup) return;
+
+    this.leftGroup.rotation.y = state.turntableYaw;
+    this.rightGroup.rotation.y = state.turntableYaw;
+
+    // Update X-Ray wireframe on demand
+    for (const grp of [this.leftGroup, this.rightGroup]) {
+      grp.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          obj.material.wireframe = Boolean(state.xrayActive);
+        }
+      });
     }
 
-    const bg = ctx.createRadialGradient(W / 2, H * 0.4, 80, W / 2, H * 0.5, W * 0.75);
-    bg.addColorStop(0, '#221c14');
-    bg.addColorStop(1, '#100d09');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    const skyHex = state.scene.act.sky[0];
+    this.renderer.setClearColor(new THREE.Color(skyHex), 1);
 
-    if (!state.scene) return;
+    // Left viewport (WebGL y is bottom-up)
+    const webglY = H - (LEFT_RECT.y + LEFT_RECT.h);
+    this.renderer.setViewport(LEFT_RECT.x, webglY, LEFT_RECT.w, LEFT_RECT.h);
+    this.renderer.setScissor(LEFT_RECT.x, webglY, LEFT_RECT.w, LEFT_RECT.h);
+    this.renderer.render(this.leftScene, this.camera);
 
-    drawPlateScene(this.leftBuf.getContext('2d'), state.scene, false, nowSec);
-    drawPlateScene(this.rightBuf.getContext('2d'), state.scene, true, nowSec);
+    // Right viewport
+    this.renderer.setViewport(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
+    this.renderer.setScissor(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
+    this.renderer.render(this.rightScene, this.camera);
 
-    this.drawFramedPlate(ctx, LEFT_RECT, this.leftBuf, 'THE ORIGINAL · ARCHIVE', state.scene.act.trim);
-    this.drawFramedPlate(ctx, RIGHT_RECT, this.rightBuf, 'THE FORGERY · INSPECT', state.scene.act.trim);
-
+    // 2D Overlay framing, markers, swab, candle, log, slip cards
+    this.drawFrame(ctx, LEFT_RECT, 'THE ORIGINAL · 3D TURNTABLE', state.scene.act.trim);
+    this.drawFrame(ctx, RIGHT_RECT, 'THE FORGERY · ROTATE Q / E', state.scene.act.trim);
+    this.drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman);
     this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
 
     if (state.swabY > 0 && state.phase === 'play') {
       this.drawRestorerSwab(ctx, RIGHT_RECT, state.swabY);
     }
 
-    // UV Spectrum Lamp reveal circle across both plates
     if (state.uvTarget && !state.uvTarget.found) {
-      this.drawUvReveal(ctx, LEFT_RECT.x + state.uvTarget.x, LEFT_RECT.y + state.uvTarget.y, nowSec);
-      this.drawUvReveal(ctx, RIGHT_RECT.x + state.uvTarget.x, RIGHT_RECT.y + state.uvTarget.y, nowSec);
+      const lp = this.projectDiffToPlate(state.uvTarget, LEFT_RECT, state.turntableYaw);
+      const rp = this.projectDiffToPlate(state.uvTarget, RIGHT_RECT, state.turntableYaw);
+      if (lp) this.drawUvReveal(ctx, lp.x, lp.y, nowSec);
+      if (rp) this.drawUvReveal(ctx, rp.x, rp.y, nowSec);
     }
 
-    // Numbered markers on BOTH plates
     for (const diff of state.scene.differences) {
+      const lp = this.projectDiffToPlate(diff, LEFT_RECT, state.turntableYaw);
+      const rp = this.projectDiffToPlate(diff, RIGHT_RECT, state.turntableYaw);
       if (diff.found) {
-        this.drawFoundMarker(ctx, LEFT_RECT.x + diff.x, LEFT_RECT.y + diff.y, diff.num, nowSec - diff.foundAt);
-        this.drawFoundMarker(ctx, RIGHT_RECT.x + diff.x, RIGHT_RECT.y + diff.y, diff.num, nowSec - diff.foundAt);
-      } else if (diff.cleaned) {
-        this.drawCleanedMarker(ctx, RIGHT_RECT.x + diff.x, RIGHT_RECT.y + diff.y);
+        if (lp) this.drawFoundMarker(ctx, lp.x, lp.y, diff.num, nowSec - diff.foundAt);
+        if (rp) this.drawFoundMarker(ctx, rp.x, rp.y, diff.num, nowSec - diff.foundAt);
+      } else if (diff.cleaned && rp) {
+        this.drawCleanedMarker(ctx, rp.x, rp.y);
       }
     }
 
     if (state.hintTarget && !state.hintTarget.found) {
       const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.5);
-      this.drawHintReticle(ctx, LEFT_RECT.x + state.hintTarget.x, LEFT_RECT.y + state.hintTarget.y, pulse, nowSec);
-      this.drawHintReticle(ctx, RIGHT_RECT.x + state.hintTarget.x, RIGHT_RECT.y + state.hintTarget.y, pulse, nowSec);
+      const lp = this.projectDiffToPlate(state.hintTarget, LEFT_RECT, state.turntableYaw);
+      const rp = this.projectDiffToPlate(state.hintTarget, RIGHT_RECT, state.turntableYaw);
+      if (lp) this.drawHintReticle(ctx, lp.x, lp.y, pulse, nowSec);
+      if (rp) this.drawHintReticle(ctx, rp.x, rp.y, pulse, nowSec);
     }
 
     for (const m of state.misses) this.drawMissRipple(ctx, m.x, m.y, m.age);
@@ -92,10 +166,6 @@ export class GameRenderer {
     }
     for (const c of state.callouts) this.drawCallout(ctx, c);
 
-    if ((state.loupeActive || state.xrayActive) && state.pointer.insidePlate) {
-      this.drawLoupe(ctx, state);
-    }
-
     this.drawDossierStrip(ctx, state);
 
     if (state.phase === 'solved' || state.phase === 'timeout') {
@@ -103,24 +173,14 @@ export class GameRenderer {
     }
   }
 
-  drawFramedPlate(ctx, rect, buf, label, trimColor) {
+  drawFrame(ctx, rect, label, trim) {
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 22;
-    ctx.shadowOffsetY = 8;
-    ctx.fillStyle = '#0e0b08';
-    ctx.fillRect(rect.x - 4, rect.y - 4, rect.w + 8, rect.h + 8);
-    ctx.restore();
-
-    ctx.drawImage(buf, rect.x, rect.y);
-
-    ctx.strokeStyle = 'rgba(212, 168, 83, 0.72)';
+    ctx.strokeStyle = 'rgba(212, 168, 83, 0.78)';
     ctx.lineWidth = 2;
     ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
-
     const cs = 14;
-    ctx.strokeStyle = trimColor;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2.6;
     for (const [cx, cy, sx, sy] of [
       [rect.x, rect.y, 1, 1],
       [rect.x + rect.w, rect.y, -1, 1],
@@ -133,84 +193,67 @@ export class GameRenderer {
       ctx.lineTo(cx + sx * cs, cy);
       ctx.stroke();
     }
-
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = 'rgba(244, 234, 210, 0.78)';
+    ctx.fillStyle = 'rgba(244, 234, 210, 0.85)';
     ctx.textAlign = 'left';
     ctx.fillText(label, rect.x + 2, rect.y - 11);
+    ctx.restore();
+  }
+
+  drawRotationDial(ctx, cx, cy, yaw, roman) {
+    ctx.save();
+    const deg = Math.round((((yaw * 180) / Math.PI) % 360 + 360) % 360);
+    ctx.fillStyle = '#1b1610';
+    ctx.strokeStyle = '#d4a853';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f4ead2';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${deg}°`, cx, cy + 0.5);
+    ctx.font = '600 10px Georgia, serif';
+    ctx.fillStyle = '#d4a853';
+    ctx.fillText(roman, cx, cy + 28);
+    ctx.restore();
   }
 
   drawCenterCandle(ctx, cx, topY, state, nowSec) {
     ctx.save();
     const ratio = Math.max(0.08, Math.min(1, state.timeLeft / state.scene.timeLimit));
-    const candleH = 380 * ratio;
-    const baseY = topY + PLATE_H - 22;
+    const candleH = 350 * ratio;
+    const baseY = topY + 490 - 20;
     const flameY = baseY - candleH;
-
     ctx.fillStyle = '#b6893a';
     ctx.beginPath();
-    ctx.ellipse(cx, baseY + 4, 18, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, baseY + 4, 16, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(cx - 10, baseY - 4, 20, 8);
-
-    const wGrad = ctx.createLinearGradient(cx - 7, 0, cx + 7, 0);
-    wGrad.addColorStop(0, '#c9b796');
-    wGrad.addColorStop(0.5, '#f6ebd4');
-    wGrad.addColorStop(1, '#9e8c6c');
-    ctx.fillStyle = wGrad;
+    ctx.fillStyle = '#f6ebd4';
     ctx.beginPath();
-    ctx.roundRect(cx - 7, flameY, 14, candleH, 3);
+    ctx.roundRect(cx - 6, flameY, 12, candleH, 3);
     ctx.fill();
-
-    ctx.strokeStyle = '#1f160c';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx, flameY);
-    ctx.lineTo(cx, flameY - 7);
-    ctx.stroke();
-
     const flicker = Math.sin(nowSec * 14) * 1.4;
-    const glow = ctx.createRadialGradient(cx, flameY - 12, 2, cx, flameY - 12, 28);
-    glow.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
-    glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(cx, flameY - 12, 28, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
-    ctx.ellipse(cx + flicker * 0.4, flameY - 13, 5, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + flicker * 0.4, flameY - 11, 5, 9, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fef3c7';
     ctx.beginPath();
-    ctx.ellipse(cx + flicker * 0.3, flameY - 11, 2.5, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + flicker * 0.3, flameY - 9, 2.4, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = '#1b1610';
-    ctx.strokeStyle = '#d4a853';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(cx, topY + 24, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#f4ead2';
-    ctx.font = 'bold 11px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(state.scene.act.roman, cx, topY + 25);
     ctx.restore();
   }
 
   drawRestorerSwab(ctx, rect, swabY) {
     ctx.save();
     const y = rect.y + Math.min(rect.h, swabY);
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
     ctx.fillRect(rect.x, rect.y, rect.w, y - rect.y);
-
     ctx.fillStyle = '#fbbf24';
     ctx.fillRect(rect.x, y - 1.5, rect.w, 3);
-
     ctx.fillStyle = 'rgba(24, 19, 12, 0.94)';
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 1.2;
@@ -228,9 +271,9 @@ export class GameRenderer {
 
   drawUvReveal(ctx, x, y, nowSec) {
     ctx.save();
-    const r = 68 + Math.sin(nowSec * 3) * 3;
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+    const r = 56 + Math.sin(nowSec * 3) * 3;
+    ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
@@ -244,32 +287,28 @@ export class GameRenderer {
   drawFoundMarker(ctx, x, y, num, age) {
     ctx.save();
     const pop = Math.min(1, age * 5);
-    const r = 27 * (0.86 + 0.14 * pop);
-
+    const r = 24 * (0.86 + 0.14 * pop);
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.stroke();
-
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.stroke();
-
-    const bx = x + 19;
-    const by = y - 19;
+    const bx = x + 17;
+    const by = y - 17;
     ctx.fillStyle = '#fbbf24';
     ctx.strokeStyle = '#1f160c';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(bx, by, 9, 0, Math.PI * 2);
+    ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
     ctx.fillStyle = '#18120a';
-    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.font = 'bold 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(num), bx, by + 0.5);
@@ -282,18 +321,18 @@ export class GameRenderer {
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.arc(x, y, 24, 0, Math.PI * 2);
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = '#e11d48';
     ctx.beginPath();
-    ctx.arc(x + 17, y - 17, 8, 0, Math.PI * 2);
+    ctx.arc(x + 15, y - 15, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('✕', x + 17, y - 16.5);
+    ctx.fillText('✕', x + 15, y - 14.5);
     ctx.restore();
   }
 
@@ -301,12 +340,11 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(nowSec * 1.1);
-    const r = 34 + pulse * 5;
     ctx.strokeStyle = '#34d399';
     ctx.lineWidth = 2.4;
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.arc(0, 0, 30 + pulse * 5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
@@ -320,7 +358,7 @@ export class GameRenderer {
     ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(x, y, 10 + t * 24, 0, Math.PI * 2);
+    ctx.arc(x, y, 10 + t * 22, 0, Math.PI * 2);
     ctx.stroke();
     ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.fillStyle = '#fda4af';
@@ -352,69 +390,6 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawLoupe(ctx, state) {
-    const { x, y, plate, localX, localY } = state.pointer;
-    const buf = plate === 'left' ? this.leftBuf : this.rightBuf;
-    const radius = 64;
-    const zoom = 2.4;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = '#0d0a07';
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-    const srcSize = (radius * 2) / zoom;
-    ctx.drawImage(buf, localX - srcSize / 2, localY - srcSize / 2, srcSize, srcSize, x - radius, y - radius, radius * 2, radius * 2);
-    if (state.xrayActive) {
-      ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
-      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
-      ctx.lineWidth = 1;
-      for (let gx = x - radius; gx <= x + radius; gx += 16) {
-        ctx.beginPath();
-        ctx.moveTo(gx, y - radius);
-        ctx.lineTo(gx, y + radius);
-        ctx.stroke();
-      }
-      for (let gy = y - radius; gy <= y + radius; gy += 16) {
-        ctx.beginPath();
-        ctx.moveTo(x - radius, gy);
-        ctx.lineTo(x + radius, gy);
-        ctx.stroke();
-      }
-    }
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x - 10, y);
-    ctx.lineTo(x + 10, y);
-    ctx.moveTo(x, y - 10);
-    ctx.lineTo(x, y + 10);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.save();
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#1b1610';
-    ctx.strokeStyle = '#d4a853';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(x - 24, y + radius - 10, 48, 18, 9);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('2.4×', x, y + radius - 1);
-    ctx.restore();
-  }
-
   drawDossierStrip(ctx, state) {
     const y = 550;
     const h = 114;
@@ -427,7 +402,6 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Top row inside strip: Forger's Log
     const foundLogs = state.scene.differences
       .filter((d) => d.found)
       .slice(-3)
@@ -439,9 +413,8 @@ export class GameRenderer {
     ctx.fillText("FORGER'S LOG", 66, y + 22);
     ctx.font = 'italic 12px Georgia, serif';
     ctx.fillStyle = foundLogs ? '#f4ead2' : '#a69982';
-    ctx.fillText(foundLogs || 'Inspect both paintings · UV Lamp (U) reveals hidden varnish slips', 168, y + 22);
+    ctx.fillText(foundLogs || 'Rotate turntables (Q / E or drag) to spot slips hidden round the back', 168, y + 22);
 
-    // Bottom left: Numbered Slip Cards
     const diffs = state.scene.differences;
     const cardW = 54;
     const gap = 8;
@@ -466,7 +439,6 @@ export class GameRenderer {
       ctx.fillText(d.cleaned ? 'WIPED' : d.found ? d.category.toUpperCase() : 'SLIP', cx + cardW / 2, cy + 50);
     });
 
-    // Bottom right: Saboteur Deduction Summary
     const { counts, suspect } = tallyForgerEvidence(diffs);
     const sus = suspect ? FORGERS[suspect] : null;
     const dx = 820;
@@ -479,7 +451,7 @@ export class GameRenderer {
     ctx.fillText(sus ? `${sus.name} (${counts[suspect]} slips)` : 'Gather slips to unmask forger', dx, y + 68);
     ctx.font = '11px system-ui, sans-serif';
     ctx.fillStyle = '#a69982';
-    ctx.fillText(sus ? sus.specialty : '120 paintings · 16 forgery kinds · 4 Master Forgers', dx, y + 88);
+    ctx.fillText(sus ? sus.specialty : '180 3D dioramas · 1,620+ differences · 20 kinds', dx, y + 88);
     ctx.restore();
   }
 
@@ -505,7 +477,7 @@ export class GameRenderer {
     ctx.textAlign = 'center';
     ctx.font = '600 12px system-ui, sans-serif';
     ctx.fillStyle = won ? '#34d399' : '#fb7185';
-    ctx.fillText(won ? 'PAINTING VERIFIED · FORGER UNMASKED' : 'CANDLE BURNED OUT · CASE SEALED', 640, cy + 42);
+    ctx.fillText(won ? '3D DIORAMA VERIFIED · FORGER UNMASKED' : 'CANDLE BURNED OUT · CASE SEALED', 640, cy + 42);
 
     ctx.font = 'bold 26px Georgia, serif';
     ctx.fillStyle = '#f4ead2';
@@ -526,7 +498,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.fillStyle = '#18120a';
     ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.fillText(won ? 'Next Painting (Space)' : 'Retry Painting (Space)', 640, cy + 217);
+    ctx.fillText(won ? 'Next Diorama (Space)' : 'Retry Diorama (Space)', 640, cy + 217);
     ctx.restore();
   }
 }

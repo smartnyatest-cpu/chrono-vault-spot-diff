@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=play&act=0&case=0&found=3" },
-  { "name": "2-gallery.jpg", "query": "?shot=gallery" },
-  { "name": "3-codex.jpg", "query": "?shot=codex" },
-  { "name": "4-loupe.jpg", "query": "?shot=loupe&act=1&case=2&found=4" }
+  { "name": "2-backside.jpg", "query": "?shot=backside&act=1&case=2&found=4" },
+  { "name": "3-gallery.jpg", "query": "?shot=gallery" },
+  { "name": "4-codex.jpg", "query": "?shot=codex" }
 ]

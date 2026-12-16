@@ -1,15 +1,18 @@
 /**
- * Main game controller: state loop, mouse/keyboard controls, UV Lamp,
- * 120-painting Gallery modal, and deterministic ?shot= inspection hooks.
+ * Main 3D game controller: synchronized Q/E & drag turntable rotation,
+ * 3D screen-projected hit testing, tactical Restorer Swab repel,
+ * 180-diorama Gallery, 20-Kind Codex, and deterministic ?shot= hooks.
  */
 
 import { SoundEngine } from '../audio/sound.js';
-import { WORLDS } from '../core/differences.js';
-import { generateCase } from '../world/worlds.js';
-import { GameRenderer, LEFT_RECT, RIGHT_RECT } from './renderer.js';
+import { DIORAMAS_PER_WORLD, WORLDS } from '../core/differences.js';
+import { generate3dCase } from '../world/worlds3d.js';
+import { render3dCodex, render3dGallery } from './codex.js';
+import { LEFT_RECT, RIGHT_RECT, Stage3D } from './stage3d.js';
 
-const canvas = document.getElementById('game-canvas');
-const renderer = new GameRenderer(canvas);
+const webglCanvas = document.getElementById('webgl-canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const stage = new Stage3D(webglCanvas, overlayCanvas);
 const sound = new SoundEngine();
 
 const ui = {
@@ -25,7 +28,8 @@ const ui = {
   btnGallery: document.getElementById('btn-gallery'),
   btnCodex: document.getElementById('btn-codex'),
   btnCloseCases: document.getElementById('btn-close-cases'),
-  btnLoupe: document.getElementById('btn-loupe'),
+  btnRotL: document.getElementById('btn-rot-l'),
+  btnRotR: document.getElementById('btn-rot-r'),
   btnXray: document.getElementById('btn-xray'),
   btnUv: document.getElementById('btn-uv'),
   btnHint: document.getElementById('btn-hint'),
@@ -43,35 +47,40 @@ const state = {
   phase: 'play',
   score: 0,
   streak: 1,
-  timeLeft: 130,
-  loupeActive: false,
+  timeLeft: 135,
+  turntableYaw: 0.42,
   xrayActive: false,
   uvTarget: null,
   hintTarget: null,
   misses: [],
   callouts: [],
   particles: [],
-  shake: 0,
-  pointer: { x: 0, y: 0, insidePlate: false, plate: 'right', localX: 0, localY: 0 },
   swabY: 0,
   swabTimer: 18,
-  viewMode: 'play', // 'play' | 'gallery' | 'codex'
+  viewMode: 'play',
+  dragging: false,
+  dragMoved: false,
+  lastDragX: 0,
   frozen: false,
 };
 
 function loadCase(actIndex, caseIndex) {
   state.actIndex = ((actIndex % WORLDS.length) + WORLDS.length) % WORLDS.length;
-  state.caseIndex = ((caseIndex % 12) + 12) % 12;
-  state.scene = generateCase(state.actIndex, state.caseIndex);
+  state.caseIndex = ((caseIndex % DIORAMAS_PER_WORLD) + DIORAMAS_PER_WORLD) % DIORAMAS_PER_WORLD;
+  state.scene = generate3dCase(state.actIndex, state.caseIndex);
+  stage.loadDiorama(state.scene);
   state.phase = 'play';
   state.streak = 1;
   state.timeLeft = state.scene.timeLimit;
+  state.turntableYaw = 0.42;
   state.swabY = 0;
   state.swabTimer = 18;
   state.uvTarget = null;
   state.hintTarget = null;
   state.misses = [];
   state.callouts = [];
+  state.particles = [];
+  state.viewMode = 'play';
   syncHud();
 }
 
@@ -82,13 +91,12 @@ function syncHud() {
   const remaining = total - found;
 
   ui.act.textContent = `Wing ${act.roman} · ${act.title}`;
-  ui.caseTitle.textContent = `Painting ${state.actIndex * 12 + state.caseIndex + 1} of 120 — ${state.scene.title}`;
+  ui.caseTitle.textContent = `Diorama ${state.actIndex * DIORAMAS_PER_WORLD + state.caseIndex + 1} of 180 — ${state.scene.title}`;
   ui.found.textContent = String(found);
   ui.total.textContent = String(total);
   ui.remaining.textContent = String(remaining);
   ui.score.textContent = state.score.toLocaleString();
   ui.streak.textContent = `×${state.streak}`;
-  ui.btnLoupe.classList.toggle('active', state.loupeActive);
   if (ui.btnXray) ui.btnXray.classList.toggle('active', state.xrayActive);
   if (ui.btnUv) ui.btnUv.classList.toggle('active', Boolean(state.uvTarget));
 
@@ -101,39 +109,41 @@ function syncHud() {
 }
 
 function toCanvasCoords(ev) {
-  const rect = canvas.getBoundingClientRect();
+  const rect = overlayCanvas.getBoundingClientRect();
   return {
-    x: ((ev.clientX - rect.left) / rect.width) * canvas.width,
-    y: ((ev.clientY - rect.top) / rect.height) * canvas.height,
+    x: ((ev.clientX - rect.left) / rect.width) * overlayCanvas.width,
+    y: ((ev.clientY - rect.top) / rect.height) * overlayCanvas.height,
   };
 }
 
 function hitPlate(x, y) {
-  if (x >= LEFT_RECT.x && x <= LEFT_RECT.x + LEFT_RECT.w && y >= LEFT_RECT.y && y <= LEFT_RECT.y + LEFT_RECT.h) {
-    return { plate: 'left', rect: LEFT_RECT, localX: x - LEFT_RECT.x, localY: y - LEFT_RECT.y };
-  }
-  if (x >= RIGHT_RECT.x && x <= RIGHT_RECT.x + RIGHT_RECT.w && y >= RIGHT_RECT.y && y <= RIGHT_RECT.y + RIGHT_RECT.h) {
-    return { plate: 'right', rect: RIGHT_RECT, localX: x - RIGHT_RECT.x, localY: y - RIGHT_RECT.y };
-  }
+  if (x >= LEFT_RECT.x && x <= LEFT_RECT.x + LEFT_RECT.w && y >= LEFT_RECT.y && y <= LEFT_RECT.y + LEFT_RECT.h) return LEFT_RECT;
+  if (x >= RIGHT_RECT.x && x <= RIGHT_RECT.x + RIGHT_RECT.w && y >= RIGHT_RECT.y && y <= RIGHT_RECT.y + RIGHT_RECT.h) return RIGHT_RECT;
   return null;
 }
 
 function handlePlateClick(x, y) {
+  if (state.viewMode !== 'play') {
+    state.viewMode = 'play';
+    return;
+  }
   if (state.phase !== 'play') {
     if (state.phase === 'solved') advanceCase();
     else loadCase(state.actIndex, state.caseIndex);
     return;
   }
 
-  const hit = hitPlate(x, y);
-  if (!hit) return;
+  const rect = hitPlate(x, y);
+  if (!rect) return;
 
   let matched = null;
   let bestDist = Infinity;
   for (const diff of state.scene.differences) {
     if (diff.found || diff.cleaned) continue;
-    const dist = Math.hypot(hit.localX - diff.x, hit.localY - diff.y);
-    if (dist <= diff.radius && dist < bestDist) {
+    const proj = stage.projectDiffToPlate(diff, rect, state.turntableYaw);
+    if (!proj) continue;
+    const dist = Math.hypot(x - proj.x, y - proj.y);
+    if (dist <= 34 && dist < bestDist) {
       bestDist = dist;
       matched = diff;
     }
@@ -148,22 +158,23 @@ function handlePlateClick(x, y) {
     const pts = 200 * state.streak;
     state.score += pts;
     state.streak = Math.min(5, state.streak + 1);
-    if (state.streak >= 2 && state.swabY > 0) {
-      state.swabY = Math.max(0, state.swabY - 65);
-    }
+    if (state.streak >= 2 && state.swabY > 0) state.swabY = Math.max(0, state.swabY - 65);
+
+    const rp = stage.projectDiffToPlate(matched, rect, state.turntableYaw);
     state.callouts.push({
-      x: hit.rect.x + matched.x,
-      y: hit.rect.y + matched.y,
+      x: rp?.x ?? x,
+      y: rp?.y ?? y,
       text: `+${pts}${state.streak >= 2 ? ' · SWAB REPELLED' : ''} · ${matched.label}`,
       age: 0,
     });
-    // Spawn golden celebration particles on both plates
-    for (const px of [LEFT_RECT.x + matched.x, RIGHT_RECT.x + matched.x]) {
-      const py = LEFT_RECT.y + matched.y;
+
+    for (const r of [LEFT_RECT, RIGHT_RECT]) {
+      const p = stage.projectDiffToPlate(matched, r, state.turntableYaw);
+      if (!p) continue;
       for (let k = 0; k < 14; k++) {
         const a = (k / 14) * Math.PI * 2;
         const spd = 45 + (k % 3) * 32;
-        state.particles.push({ x: px, y: py, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, age: 0, life: 0.55 });
+        state.particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, age: 0, life: 0.55 });
       }
     }
     sound.playFind(state.streak);
@@ -177,7 +188,6 @@ function handlePlateClick(x, y) {
   } else {
     state.streak = 1;
     state.timeLeft = Math.max(0, state.timeLeft - 3);
-    state.shake = 0.25;
     state.misses.push({ x, y, age: 0 });
     sound.playMiss();
     if (state.timeLeft <= 0) state.phase = 'timeout';
@@ -204,13 +214,8 @@ function triggerUvLamp() {
   syncHud();
 }
 
-function toggleLoupe() {
-  state.loupeActive = !state.loupeActive;
-  syncHud();
-}
-
 function advanceCase() {
-  if (state.caseIndex + 1 < 12) loadCase(state.actIndex, state.caseIndex + 1);
+  if (state.caseIndex + 1 < DIORAMAS_PER_WORLD) loadCase(state.actIndex, state.caseIndex + 1);
   else loadCase(state.actIndex + 1, 0);
 }
 
@@ -235,11 +240,11 @@ function renderCasesModal() {
 
   const world = WORLDS[state.modalAct];
   ui.caseGrid.innerHTML = '';
-  for (let idx = 0; idx < 12; idx++) {
+  for (let idx = 0; idx < DIORAMAS_PER_WORLD; idx++) {
     const tile = document.createElement('button');
     const isCur = state.modalAct === state.actIndex && idx === state.caseIndex;
     tile.className = `case-tile${isCur ? ' current' : ''}`;
-    tile.innerHTML = `<strong>Painting ${state.modalAct * 12 + idx + 1}</strong><span>${world.title}</span><small>${world.diffCount} slips</small>`;
+    tile.innerHTML = `<strong>Model ${state.modalAct * DIORAMAS_PER_WORLD + idx + 1}</strong><span>${world.title}</span><small>${world.diffCount} 3D slips</small>`;
     tile.addEventListener('click', () => {
       loadCase(state.modalAct, idx);
       ui.casesModal.classList.add('hidden');
@@ -248,25 +253,29 @@ function renderCasesModal() {
   }
 }
 
-canvas.addEventListener('mousemove', (ev) => {
-  const { x, y } = toCanvasCoords(ev);
-  const hit = hitPlate(x, y);
-  state.pointer = hit
-    ? { x, y, insidePlate: true, plate: hit.plate, localX: hit.localX, localY: hit.localY }
-    : { x, y, insidePlate: false, plate: 'right', localX: 0, localY: 0 };
+overlayCanvas.addEventListener('mousedown', (ev) => {
+  state.dragging = true;
+  state.dragMoved = false;
+  state.lastDragX = ev.clientX;
 });
-
-canvas.addEventListener('mouseleave', () => { state.pointer.insidePlate = false; });
-canvas.addEventListener('click', (ev) => {
+window.addEventListener('mousemove', (ev) => {
+  if (!state.dragging) return;
+  const dx = ev.clientX - state.lastDragX;
+  if (Math.abs(dx) > 3) state.dragMoved = true;
+  state.turntableYaw += dx * 0.01;
+  state.lastDragX = ev.clientX;
+});
+window.addEventListener('mouseup', () => {
+  state.dragging = false;
+});
+overlayCanvas.addEventListener('click', (ev) => {
+  if (state.dragMoved) return;
   const { x, y } = toCanvasCoords(ev);
   handlePlateClick(x, y);
 });
-canvas.addEventListener('contextmenu', (ev) => {
-  ev.preventDefault();
-  toggleLoupe();
-});
 
-ui.btnLoupe.addEventListener('click', toggleLoupe);
+if (ui.btnRotL) ui.btnRotL.addEventListener('click', () => { state.turntableYaw -= 0.45; });
+if (ui.btnRotR) ui.btnRotR.addEventListener('click', () => { state.turntableYaw += 0.45; });
 if (ui.btnXray) ui.btnXray.addEventListener('click', () => { state.xrayActive = !state.xrayActive; syncHud(); });
 if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
 ui.btnHint.addEventListener('click', triggerHint);
@@ -281,12 +290,13 @@ ui.btnAudio.addEventListener('click', () => {
 
 window.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') state.viewMode = 'play';
+  else if (ev.key === 'q' || ev.key === 'Q') state.turntableYaw -= 0.35;
+  else if (ev.key === 'e' || ev.key === 'E') state.turntableYaw += 0.35;
   else if (ev.key === 'g' || ev.key === 'G') state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery';
   else if (ev.key === 'c' || ev.key === 'C') state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex';
-  else if (ev.key === 'h' || ev.key === 'H') triggerHint();
-  else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
   else if (ev.key === 'x' || ev.key === 'X') { state.xrayActive = !state.xrayActive; syncHud(); }
-  else if (ev.key === 'l' || ev.key === 'L') toggleLoupe();
+  else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
+  else if (ev.key === 'h' || ev.key === 'H') triggerHint();
   else if (ev.key === 'm' || ev.key === 'M') {
     const muted = sound.toggleMute();
     ui.btnAudio.textContent = muted ? '✕' : '♪';
@@ -317,42 +327,22 @@ function applyShotQuery() {
   loadCase(act, cIdx);
   state.frozen = true;
 
-  if (shot === 'play' || shot === 'loupe' || shot === 'hint') {
+  if (shot === 'play' || shot === 'backside') {
     const diffs = state.scene.differences;
     for (let i = 0; i < Math.min(foundN, diffs.length - 2); i++) {
       diffs[i].found = true;
       diffs[i].foundAt = 0;
       state.score += 200 * (i + 1);
     }
-    if (shot === 'play' && diffs.length > 5) {
-      diffs[diffs.length - 1].cleaned = true;
-    }
+    if (diffs.length > 5) diffs[diffs.length - 1].cleaned = true;
     state.streak = Math.min(5, foundN + 1);
     state.timeLeft = state.scene.timeLimit - 24;
     state.swabY = 148;
     state.uvTarget = diffs[Math.min(foundN + 1, diffs.length - 1)];
-
-    if (shot === 'loupe') {
-      const target = diffs[Math.min(foundN, diffs.length - 1)];
-      state.loupeActive = true;
-      state.pointer = {
-        x: RIGHT_RECT.x + target.x,
-        y: RIGHT_RECT.y + target.y,
-        insidePlate: true,
-        plate: 'right',
-        localX: target.x,
-        localY: target.y,
-      };
-    } else if (shot === 'hint') {
-      state.hintTarget = diffs[Math.min(foundN, diffs.length - 1)];
+    if (shot === 'backside') {
+      state.turntableYaw = 3.25;
+      state.xrayActive = true;
     }
-  } else if (shot === 'solved') {
-    for (const d of state.scene.differences) {
-      d.found = true;
-      d.foundAt = 0;
-    }
-    state.score = 4850;
-    state.phase = 'solved';
   }
   syncHud();
 }
@@ -362,16 +352,19 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (!state.frozen && state.phase === 'play' && ui.casesModal.classList.contains('hidden')) {
+  if (!state.frozen && state.viewMode === 'play' && state.phase === 'play' && ui.casesModal.classList.contains('hidden')) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     state.swabTimer -= dt;
     if (state.swabTimer <= 0) {
       state.swabY += dt * 28;
       for (const d of state.scene.differences) {
-        if (!d.found && !d.cleaned && d.y <= state.swabY - 12) {
-          d.cleaned = true;
-          state.callouts.push({ x: RIGHT_RECT.x + d.x, y: RIGHT_RECT.y + d.y, text: `WIPED · ${d.label}`, age: 0 });
-          syncHud();
+        if (!d.found && !d.cleaned) {
+          const rp = stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw);
+          if (rp && rp.y - RIGHT_RECT.y <= state.swabY - 10) {
+            d.cleaned = true;
+            state.callouts.push({ x: rp.x, y: rp.y, text: `WIPED · ${d.label}`, age: 0 });
+            syncHud();
+          }
         }
       }
       if (state.swabY >= 490) {
@@ -396,10 +389,12 @@ function loop(now) {
     p.y += p.vy * dt;
   }
   state.particles = state.particles.filter((p) => p.age < p.life);
-  state.shake = Math.max(0, state.shake - dt);
 
-  renderer.render(state, state.frozen ? 1.2 : now / 1000);
-  requestAnimationFrame(loop);
+  stage.render(state, state.frozen ? 1.2 : now / 1000);
+  if (state.viewMode === 'gallery') render3dGallery(stage);
+  else if (state.viewMode === 'codex') render3dCodex(stage);
+
+  if (!state.frozen) requestAnimationFrame(loop);
 }
 
 loadCase(0, 0);
