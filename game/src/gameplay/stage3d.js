@@ -160,7 +160,7 @@ export class Stage3D {
     for (const grp of [this.leftGroup, this.rightGroup]) {
       if (!grp) continue;
       grp.traverse((obj) => {
-        if (!obj.isMesh) return;
+        if (!obj.isMesh || obj.userData._isOutline) return;
         if (active) {
           if (!obj.userData._origMat) obj.userData._origMat = obj.material;
           obj.material = XRAY_MAT;
@@ -240,7 +240,7 @@ export class Stage3D {
         sc.userData.hemi.color.setHex(0xfff5e0);
         sc.userData.hemi.groundColor.setHex(0x1e293b);
         sc.userData.sun.color.setHex(0xfff3d6);
-        sc.userData.sun.intensity = 1.35;
+        sc.userData.sun.intensity = 1.55;
         sc.fog.color.set(state.scene.act.sky[0]);
       }
     }

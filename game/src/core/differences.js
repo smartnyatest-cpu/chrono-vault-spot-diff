@@ -45,8 +45,8 @@ export const FORGERS = {
 };
 
 export const WORLDS = [
-  { id: 'harbor', roman: 'I', title: "Clockmaker's Harbor", diffCount: 8, timeLimit: 135, trim: '#fbbf24', sky: ['#172554', '#c97b63'] },
-  { id: 'windmill', roman: 'II', title: 'Windmill Downs', diffCount: 8, timeLimit: 135, trim: '#86efac', sky: ['#1e3a8a', '#93c5fd'] },
+  { id: 'harbor', roman: 'I', title: "Clockmaker's Harbor", diffCount: 8, timeLimit: 135, trim: '#fbbf24', sky: ['#1d4ed8', '#c97b63'] },
+  { id: 'windmill', roman: 'II', title: 'Windmill Downs', diffCount: 8, timeLimit: 135, trim: '#86efac', sky: ['#2563eb', '#93c5fd'] },
   { id: 'alpine', roman: 'III', title: 'Alpine Frost Chalet', diffCount: 9, timeLimit: 140, trim: '#bae6fd', sky: ['#0f172a', '#7dd3fc'] },
   { id: 'observatory', roman: 'IV', title: 'Observatory Mesa', diffCount: 9, timeLimit: 140, trim: '#93c5fd', sky: ['#090d24', '#3b2f63'] },
   { id: 'pagoda', roman: 'V', title: 'Lantern Pagoda', diffCount: 9, timeLimit: 145, trim: '#fda4af', sky: ['#3b0764', '#be185d'] },

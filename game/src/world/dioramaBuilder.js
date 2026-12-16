@@ -9,6 +9,26 @@ import { buildWorldTerrain } from './terrain3d.js';
 import { getProceduralTexture } from './textures3d.js';
 
 const matCache = new Map();
+const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x16110c, side: THREE.BackSide });
+OUTLINE_MAT.userData._cached = true;
+
+function addToonOutline(group) {
+  const meshes = [];
+  group.traverse((obj) => {
+    if (obj.isMesh && obj.geometry && !obj.material?.transparent && !obj.material?.emissiveIntensity) {
+      meshes.push(obj);
+    }
+  });
+  for (const m of meshes) {
+    const outline = new THREE.Mesh(m.geometry, OUTLINE_MAT);
+    outline.position.copy(m.position);
+    outline.rotation.copy(m.rotation);
+    outline.scale.copy(m.scale).multiplyScalar(1.06);
+    outline.userData._isOutline = true;
+    m.parent.add(outline);
+  }
+}
+
 function getMat(hex, opts = {}) {
   const key = `${hex}|${opts.emissive ?? ''}|${opts.rough ?? 0.65}|${opts.metal ?? 0.1}|${opts.opacity ?? 1}|${opts.tex ?? ''}`;
   if (!matCache.has(key)) {
@@ -530,8 +550,9 @@ function buildPropMesh(prop, isSuspect) {
   if (cat === 'tilted') g.rotation.z = 0.4;
   if (cat === 'toppled') g.rotation.z = 1.25;
 
-  const s = prop.scale * (cat === 'size' ? 1.34 : 1);
+  const s = prop.scale * (cat === 'size' ? 1.38 : 1);
   g.scale.set(s, s * (cat === 'stretch' ? 1.44 : 1), s);
+  if (cat !== 'faded') addToonOutline(g);
   g.userData.prop = prop;
   g.userData.kind = prop.kind;
   g.userData.diffId = prop.diff ? prop.diff.id : null;

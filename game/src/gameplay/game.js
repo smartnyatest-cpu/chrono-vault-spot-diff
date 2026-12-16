@@ -86,10 +86,10 @@ const state = {
   timeLeft: 135,
   turntableYaw: 0.42,
   targetYaw: 0.42,
-  cameraPitch: 0.56,
-  targetPitch: 0.56,
-  cameraZoom: 8.6,
-  targetZoom: 8.6,
+  cameraPitch: 0.50,
+  targetPitch: 0.50,
+  cameraZoom: 7.7,
+  targetZoom: 7.7,
   skyPreset: null,
   xrayActive: false,
   uvTarget: null,
@@ -131,8 +131,8 @@ function loadCase(actIndex, caseIndex) {
   state.streak = 1;
   state.timeLeft = state.scene.timeLimit;
   state.turntableYaw = state.targetYaw = 0.42;
-  state.cameraPitch = state.targetPitch = 0.56;
-  state.cameraZoom = state.targetZoom = 8.6;
+  state.cameraPitch = state.targetPitch = 0.50;
+  state.cameraZoom = state.targetZoom = 7.7;
   state.swabZ = -3.4;
   state.swabTimer = 18;
   state.astrolabeCharge = 0;

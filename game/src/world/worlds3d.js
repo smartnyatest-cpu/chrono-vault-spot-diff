@@ -100,7 +100,7 @@ export function generate3dCase(worldIdx, modelIdx) {
 
   const worldKinds = getWorldPropMix(world.id);
   const slots = shuffle(rng, TURNTABLE_SLOTS);
-  const propCount = 26;
+  const propCount = 12;
   const diffCount = Math.min(world.diffCount, propCount - 2);
 
   const props = [];
@@ -113,9 +113,9 @@ export function generate3dCase(worldIdx, modelIdx) {
     const tpl = PROP_TEMPLATES[kind] || PROP_TEMPLATES.tower;
     const pair = pick(rng, PALETTES);
     const yaw = randRange(rng, -Math.PI, Math.PI);
-    const scale = randRange(rng, 0.85, 1.15);
-    const px = slot.x + randRange(rng, -0.1, 0.1);
-    const pz = slot.z + randRange(rng, -0.1, 0.1);
+    const scale = randRange(rng, 1.18, 1.42);
+    const px = slot.x + randRange(rng, -0.08, 0.08);
+    const pz = slot.z + randRange(rng, -0.08, 0.08);
 
     let diff = null;
     if (i < diffCount) {
