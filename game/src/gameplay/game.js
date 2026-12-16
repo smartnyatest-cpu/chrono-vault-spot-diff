@@ -26,6 +26,7 @@ const ui = {
   btnCodex: document.getElementById('btn-codex'),
   btnCloseCases: document.getElementById('btn-close-cases'),
   btnLoupe: document.getElementById('btn-loupe'),
+  btnXray: document.getElementById('btn-xray'),
   btnUv: document.getElementById('btn-uv'),
   btnHint: document.getElementById('btn-hint'),
   btnAudio: document.getElementById('btn-audio'),
@@ -44,6 +45,7 @@ const state = {
   streak: 1,
   timeLeft: 130,
   loupeActive: false,
+  xrayActive: false,
   uvTarget: null,
   hintTarget: null,
   misses: [],
@@ -87,6 +89,7 @@ function syncHud() {
   ui.score.textContent = state.score.toLocaleString();
   ui.streak.textContent = `×${state.streak}`;
   ui.btnLoupe.classList.toggle('active', state.loupeActive);
+  if (ui.btnXray) ui.btnXray.classList.toggle('active', state.xrayActive);
   if (ui.btnUv) ui.btnUv.classList.toggle('active', Boolean(state.uvTarget));
 
   ui.pips.innerHTML = '';
@@ -145,10 +148,13 @@ function handlePlateClick(x, y) {
     const pts = 200 * state.streak;
     state.score += pts;
     state.streak = Math.min(5, state.streak + 1);
+    if (state.streak >= 2 && state.swabY > 0) {
+      state.swabY = Math.max(0, state.swabY - 65);
+    }
     state.callouts.push({
       x: hit.rect.x + matched.x,
       y: hit.rect.y + matched.y,
-      text: `+${pts} · ${matched.label}`,
+      text: `+${pts}${state.streak >= 2 ? ' · SWAB REPELLED' : ''} · ${matched.label}`,
       age: 0,
     });
     // Spawn golden celebration particles on both plates
@@ -261,6 +267,7 @@ canvas.addEventListener('contextmenu', (ev) => {
 });
 
 ui.btnLoupe.addEventListener('click', toggleLoupe);
+if (ui.btnXray) ui.btnXray.addEventListener('click', () => { state.xrayActive = !state.xrayActive; syncHud(); });
 if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
 ui.btnHint.addEventListener('click', triggerHint);
 ui.btnCases.addEventListener('click', openCasesModal);
@@ -278,6 +285,7 @@ window.addEventListener('keydown', (ev) => {
   else if (ev.key === 'c' || ev.key === 'C') state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex';
   else if (ev.key === 'h' || ev.key === 'H') triggerHint();
   else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
+  else if (ev.key === 'x' || ev.key === 'X') { state.xrayActive = !state.xrayActive; syncHud(); }
   else if (ev.key === 'l' || ev.key === 'L') toggleLoupe();
   else if (ev.key === 'm' || ev.key === 'M') {
     const muted = sound.toggleMute();

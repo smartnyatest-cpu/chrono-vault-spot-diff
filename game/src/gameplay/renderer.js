@@ -92,7 +92,7 @@ export class GameRenderer {
     }
     for (const c of state.callouts) this.drawCallout(ctx, c);
 
-    if (state.loupeActive && state.pointer.insidePlate) {
+    if ((state.loupeActive || state.xrayActive) && state.pointer.insidePlate) {
       this.drawLoupe(ctx, state);
     }
 
@@ -366,6 +366,24 @@ export class GameRenderer {
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     const srcSize = (radius * 2) / zoom;
     ctx.drawImage(buf, localX - srcSize / 2, localY - srcSize / 2, srcSize, srcSize, x - radius, y - radius, radius * 2, radius * 2);
+    if (state.xrayActive) {
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+      ctx.lineWidth = 1;
+      for (let gx = x - radius; gx <= x + radius; gx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(gx, y - radius);
+        ctx.lineTo(gx, y + radius);
+        ctx.stroke();
+      }
+      for (let gy = y - radius; gy <= y + radius; gy += 16) {
+        ctx.beginPath();
+        ctx.moveTo(x - radius, gy);
+        ctx.lineTo(x + radius, gy);
+        ctx.stroke();
+      }
+    }
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
     ctx.lineWidth = 1;
     ctx.beginPath();

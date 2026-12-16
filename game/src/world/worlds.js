@@ -199,10 +199,37 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
   sea.addColorStop(1, '#15273d');
   ctx.fillStyle = sea;
   ctx.fillRect(0, 305, PLATE_W, 88);
-  ctx.fillStyle = 'rgba(254, 243, 199, 0.22)';
-  for (let i = 0; i < 14; i++) {
-    ctx.fillRect(24 + ((i * 43 + scene.seed) % 500), 320 + (i % 4) * 14, 22, 2);
+  // Shimmering water reflections under buildings & lighthouse
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+  for (const rx of [40, 145, 225, 330, 425, 488]) {
+    ctx.fillRect(rx, 310, 26, 4);
+    ctx.fillRect(rx + 4, 320, 18, 3);
   }
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.22)';
+  for (let i = 0; i < 16; i++) {
+    ctx.fillRect(24 + ((i * 43 + scene.seed) % 500), 324 + (i % 4) * 14, 22, 2);
+  }
+
+  // Harbor bunting flags strung across the street
+  ctx.save();
+  ctx.strokeStyle = 'rgba(244, 234, 210, 0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(126, 218);
+  ctx.quadraticCurveTo(210, 236, 290, 212);
+  ctx.stroke();
+  for (let i = 0; i < 7; i++) {
+    const fx = 140 + i * 22;
+    const fy = 222 + Math.sin((i / 6) * Math.PI) * 8;
+    ctx.fillStyle = ['#e11d48', '#fbbf24', '#38bdf8', '#10b981'][i % 4];
+    ctx.beginPath();
+    ctx.moveTo(fx - 4, fy);
+    ctx.lineTo(fx + 4, fy);
+    ctx.lineTo(fx, fy + 8);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 
   drawObservatoryDome(ctx, 320, 174, mut(scene, isSuspect, 'observatory') ? -1 : 1);
 
@@ -268,19 +295,60 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
   ctx.fillRect(0, 388, PLATE_W, 102);
   ctx.fillStyle = '#6b5748';
   ctx.fillRect(0, 388, PLATE_W, 10);
+  // Cobblestone courses
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+  ctx.lineWidth = 1;
+  for (let py = 408; py < PLATE_H; py += 18) {
+    ctx.beginPath();
+    ctx.moveTo(0, py);
+    ctx.lineTo(PLATE_W, py);
+    ctx.stroke();
+  }
+
+  // Mooring bollards & rope along pier edge
+  for (const bx of [36, 152, 274, 360, 512]) {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(bx - 4, 382, 8, 12);
+    ctx.fillRect(bx - 6, 380, 12, 4);
+  }
+
+  // Harbor market stall with striped canopy
+  ctx.fillStyle = '#5c3a21';
+  ctx.fillRect(202, 422, 86, 38);
+  ctx.fillStyle = '#9a6b3b';
+  ctx.fillRect(206, 402, 5, 22);
+  ctx.fillRect(279, 402, 5, 22);
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#e11d48' : '#fef3c7';
+    ctx.fillRect(198 + i * 15.5, 396, 15.5, 10);
+  }
+
+  // Wooden barrels + second pier lamp
+  for (const [bx, by] of [[126, 434], [146, 438], [496, 434]]) {
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#1e160e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 9, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   const lampOn = !mut(scene, isSuspect, 'pierLamp');
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(83, 396, 6, 48);
-  ctx.fillStyle = lampOn ? '#fde047' : '#475569';
-  ctx.beginPath();
-  ctx.arc(86, 394, 8.5, 0, Math.PI * 2);
-  ctx.fill();
-  if (lampOn) {
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+  for (const lx of [86, 326]) {
+    const isThisLit = lx === 86 ? lampOn : true;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(lx - 3, 396, 6, 48);
+    ctx.fillStyle = isThisLit ? '#fde047' : '#475569';
     ctx.beginPath();
-    ctx.arc(86, 394, 25, 0, Math.PI * 2);
+    ctx.arc(lx, 394, 8.5, 0, Math.PI * 2);
     ctx.fill();
+    if (isThisLit) {
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+      ctx.beginPath();
+      ctx.arc(lx, 394, 25, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   const crateN = mut(scene, isSuspect, 'crates') ? 4 : 3;
@@ -425,13 +493,44 @@ function drawBespokeWorld(ctx, scene, isSuspect, animTime) {
     ctx.fillRect(30, 225, PLATE_W - 60, 10);
   }
 
-  // Ground / terrace
+  // Ground / terrace with rich world-specific foreground structures
   ctx.fillStyle = t.ground;
   ctx.fillRect(0, 295, PLATE_W, 195);
   ctx.fillStyle = act.trim;
   ctx.globalAlpha = 0.4;
   ctx.fillRect(0, 295, PLATE_W, 4);
   ctx.globalAlpha = 1;
+
+  // World-specific foreground landmarks (so every thumbnail in Gallery is packed!)
+  if (id === 'glasshouse') {
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(225, 360, 110, 24);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(235, 354, 90, 8);
+  } else if (id === 'winter') {
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.ellipse(280, 385, 115, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (id === 'reef') {
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(240, 365, 80, 45);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(240, 382, 80, 6);
+  } else if (id === 'apothecary') {
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(280, 385, 42, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(244, 378, 72, 8);
+  } else if (id === 'observatory') {
+    ctx.strokeStyle = '#d4a853';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(280, 385, 58, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Curated interactive difference anchors
   const slots = getWorldSlots(id, mulberry32(scene.seed));
