@@ -2,22 +2,22 @@
  * Core Chrono Vault 3D game loop & state orchestrator.
  */
 
-import { SoundEngine } from '../audio/sound.js';
-import { DIORAMAS_PER_WORLD, WORLDS } from '../core/differences.js';
-import { bindControls } from '../input/keyboardControls.js';
-import { bindPointerControls, hitPlate } from '../input/pointerControls.js';
 import { LEFT_RECT, RIGHT_RECT } from '../render/stageConfig.js';
 import { Stage3D } from '../render/twinPlateRenderer.js';
+import { updateChronoRift } from './chronoRiftSweep.js';
+import { triggerTemporalPulse } from './astrolabePulse.js';
+import { tryAccuseAgent } from './chronoAgentDeduction.js';
+import { DIORAMAS_PER_WORLD, WORLDS } from '../core/differences.js';
+import { generate3dCase } from '../world/worlds3d.js';
+import { getGalleryHit, render3dCodex, render3dGallery } from './codex.js';
+import { applyShotQuery } from './shotQuery.js';
+import { SoundEngine } from '../audio/sound.js';
+import { bindControls } from '../input/keyboardControls.js';
+import { bindPointerControls, hitPlate } from '../input/pointerControls.js';
 import { saveCaseProgress } from '../storage/progressStore.js';
 import { openCasesModal } from '../ui/casesModal.js';
 import { syncHud } from '../ui/hudSync.js';
 import { createToast } from '../ui/toast.js';
-import { generate3dCase } from '../world/worlds3d.js';
-import { triggerTemporalPulse } from './astrolabePulse.js';
-import { tryAccuseAgent } from './chronoAgentDeduction.js';
-import { updateChronoRift } from './chronoRiftSweep.js';
-import { getGalleryHit, render3dCodex, render3dGallery } from './codex.js';
-import { applyShotQuery } from './shotQuery.js';
 
 const webglCanvas = document.getElementById('webgl-canvas');
 const overlayCanvas = document.getElementById('overlay-canvas');
@@ -70,6 +70,7 @@ const state = {
   xrayActive: false,
   uvTarget: null,
   hintTarget: null,
+  hintStage: 0,
   accusedForger: null,
   accusedCorrect: false,
   hoverRel: null,
@@ -117,6 +118,7 @@ function loadCase(actIndex, caseIndex) {
   state.riftFreezeTimer = 0;
   state.uvTarget = null;
   state.hintTarget = null;
+  state.hintStage = 0;
   state.accusedForger = null;
   state.accusedCorrect = false;
   state.misses = [];
@@ -218,7 +220,12 @@ function triggerHint() {
   if (state.phase !== 'play' || state.viewMode !== 'play') return;
   const unfound = state.scene.differences.filter((d) => !d.found && !d.cleaned);
   if (unfound.length === 0) return;
-  state.hintTarget = unfound[0];
+  if (!state.hintTarget || state.hintTarget.found || state.hintTarget.cleaned) {
+    state.hintTarget = unfound[0];
+    state.hintStage = 1;
+  } else {
+    state.hintStage = Math.min(3, (state.hintStage || 0) + 1);
+  }
   state.timeLeft = Math.max(1, state.timeLeft - 5);
   sound.playHint();
   refreshHud();

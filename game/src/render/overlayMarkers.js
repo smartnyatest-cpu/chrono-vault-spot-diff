@@ -119,15 +119,16 @@ export function drawCleanedMarker(ctx, x, y) {
   ctx.restore();
 }
 
-export function drawHintReticle(ctx, x, y, pulse, nowSec) {
+export function drawHintReticle(ctx, x, y, pulse, nowSec, stage = 3) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(nowSec * 1.1);
-  ctx.strokeStyle = '#34d399';
+  const baseRadius = stage === 1 ? 68 : stage === 2 ? 46 : 28;
+  ctx.strokeStyle = stage === 1 ? '#38bdf8' : stage === 2 ? '#fbbf24' : '#34d399';
   ctx.lineWidth = 2.4;
   ctx.setLineDash([7, 5]);
   ctx.beginPath();
-  ctx.arc(0, 0, 30 + pulse * 5, 0, Math.PI * 2);
+  ctx.arc(0, 0, baseRadius + pulse * 5, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();

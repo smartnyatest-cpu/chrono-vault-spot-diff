@@ -251,8 +251,8 @@ export class Stage3D {
       const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.5);
       const lp = this.projectDiffToPlate(state.hintTarget, LEFT_RECT, state.turntableYaw, false);
       const rp = this.projectDiffToPlate(state.hintTarget, RIGHT_RECT, state.turntableYaw, true);
-      if (lp) drawHintReticle(ctx, lp.x, lp.y, pulse, nowSec);
-      if (rp) drawHintReticle(ctx, rp.x, rp.y, pulse, nowSec);
+      if (lp) drawHintReticle(ctx, lp.x, lp.y, pulse, nowSec, state.hintStage || 3);
+      if (rp) drawHintReticle(ctx, rp.x, rp.y, pulse, nowSec, state.hintStage || 3);
     }
 
     if (state.hoverRel && state.phase === 'play') {
