@@ -469,10 +469,19 @@ export class GameRenderer {
     ctx.arc(emberX, fuseY + 6, emberR * 0.55, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.fillStyle = '#a69982';
+    const foundLogs = state.scene.differences
+      .filter((d) => d.found && d.logText)
+      .slice(-2)
+      .map((d) => d.logText)
+      .join(' · ');
+    ctx.font = 'italic 12px Georgia, serif';
+    ctx.fillStyle = foundLogs ? '#e2d5bc' : '#a69982';
     ctx.textAlign = 'left';
-    ctx.fillText('Click differences on either plate · Wrong clicks cost 3s', fuseX, y + 92);
+    ctx.fillText(
+      foundLogs ? `Found: ${foundLogs}` : 'Click differences on either plate · Wrong clicks cost 3s',
+      fuseX,
+      y + 92,
+    );
 
     // Right: Saboteur Deduction Meter
     const dedX = 468;
