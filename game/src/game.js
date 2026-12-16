@@ -50,7 +50,8 @@ const state = {
 
 function loadCase(actIndex, caseIndex) {
   state.actIndex = ((actIndex % ACTS.length) + ACTS.length) % ACTS.length;
-  state.caseIndex = ((caseIndex % 8) + 8) % 8;
+  const nCases = ACTS[state.actIndex].cases.length;
+  state.caseIndex = ((caseIndex % nCases) + nCases) % nCases;
   state.scene = generateCase(state.actIndex, state.caseIndex);
   state.phase = 'play';
   state.streak = 1;
@@ -177,7 +178,8 @@ function toggleLoupe() {
 }
 
 function advanceCase() {
-  if (state.caseIndex + 1 < 8) {
+  const nCases = ACTS[state.actIndex].cases.length;
+  if (state.caseIndex + 1 < nCases) {
     loadCase(state.actIndex, state.caseIndex + 1);
   } else {
     loadCase(state.actIndex + 1, 0);

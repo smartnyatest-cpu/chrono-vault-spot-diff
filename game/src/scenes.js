@@ -140,7 +140,7 @@ export function generateCase(actIndex, caseIndex) {
   for (let i = 0; i < order.length; i++) {
     const anchor = order[i];
     const pair = pick(rng, COLOR_PAIRS);
-    const baseScale = randRange(rng, 0.92, 1.08);
+    const baseScale = randRange(rng, 1.12, 1.26);
     const baseCount = randInt(rng, 3, 5);
     const baseDir = rng() > 0.5 ? 1 : -1;
     const baseShape = rng() > 0.5 ? 0 : 1;
@@ -226,60 +226,114 @@ function drawWorldEnvironment(ctx, act, seed, animTime) {
   ctx.save();
 
   if (act.id === 'horology') {
-    // Warm sunlit/amber workshop wall + arched twilight window + oak workbench
-    const wall = ctx.createLinearGradient(0, 0, 0, 310);
-    wall.addColorStop(0, '#3b2b1d');
-    wall.addColorStop(1, '#593e28');
+    // Warm amber-lit workshop wall with striped archival wallpaper
+    const wall = ctx.createLinearGradient(0, 0, 0, 305);
+    wall.addColorStop(0, '#46311f');
+    wall.addColorStop(1, '#68472b');
     ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, PLATE_W, 310);
+    ctx.fillRect(0, 0, PLATE_W, 305);
 
-    // Wainscoting panels
-    ctx.strokeStyle = 'rgba(212, 168, 83, 0.16)';
-    ctx.lineWidth = 1.5;
-    for (let x = 20; x < PLATE_W - 20; x += 65) {
-      ctx.strokeRect(x, 195, 52, 95);
+    ctx.fillStyle = 'rgba(255, 225, 165, 0.045)';
+    for (let x = 0; x < PLATE_W; x += 24) {
+      ctx.fillRect(x, 0, 12, 300);
     }
 
-    // Center arched window
-    ctx.fillStyle = '#182642';
+    // Left & right oak bookshelves with colorful leather tomes
+    for (const bx of [18, PLATE_W - 138]) {
+      ctx.fillStyle = '#382414';
+      ctx.fillRect(bx, 28, 120, 265);
+      ctx.strokeStyle = '#9c7338';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, 28, 120, 265);
+      for (const sy of [92, 165, 240]) {
+        ctx.fillStyle = '#5c3b1e';
+        ctx.fillRect(bx + 2, sy, 116, 8);
+        for (let k = 0; k < 9; k++) {
+          const bh = 28 + ((k * 7 + seed) % 18);
+          ctx.fillStyle = ['#8b2635', '#2e5a44', '#2b4570', '#9a6b2f', '#5a3a63'][k % 5];
+          ctx.fillRect(bx + 8 + k * 12, sy - bh, 10, bh);
+        }
+      }
+    }
+
+    // Center tall arched twilight window with starry vista & rooftops
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(280, 118, 66, Math.PI, 0);
-    ctx.lineTo(346, 190);
-    ctx.lineTo(214, 190);
+    ctx.arc(280, 112, 74, Math.PI, 0);
+    ctx.lineTo(354, 210);
+    ctx.lineTo(206, 210);
     ctx.closePath();
+    ctx.fillStyle = '#13203d';
     ctx.fill();
-    ctx.strokeStyle = '#c89b4b';
+    ctx.clip();
+
+    ctx.fillStyle = '#fef3c7';
+    for (let i = 0; i < 18; i++) {
+      ctx.beginPath();
+      ctx.arc(210 + rng() * 140, 42 + rng() * 115, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Distant rooftops in window
+    ctx.fillStyle = '#0b1326';
+    ctx.fillRect(205, 168, 42, 45);
+    ctx.fillRect(252, 154, 46, 58);
+    ctx.fillRect(302, 164, 52, 48);
+    ctx.restore();
+
+    ctx.strokeStyle = '#d4a853';
     ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(280, 112, 74, Math.PI, 0);
+    ctx.lineTo(354, 210);
+    ctx.lineTo(206, 210);
+    ctx.closePath();
     ctx.stroke();
 
     // Window mullions
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(280, 52);
-    ctx.lineTo(280, 190);
-    ctx.moveTo(214, 125);
-    ctx.lineTo(346, 125);
+    ctx.moveTo(280, 38);
+    ctx.lineTo(280, 210);
+    ctx.moveTo(206, 128);
+    ctx.lineTo(354, 128);
     ctx.stroke();
 
-    // Oak workbench & shelf
+    // Oak workbench & crimson archival runner
     ctx.fillStyle = '#734a28';
     ctx.fillRect(0, 295, PLATE_W, 195);
-    ctx.fillStyle = '#8f5d34';
+    ctx.fillStyle = '#9b6639';
     ctx.fillRect(0, 295, PLATE_W, 14);
+    ctx.fillStyle = '#6b1d28';
+    ctx.fillRect(95, 309, PLATE_W - 190, 76);
+    ctx.strokeStyle = '#d4a853';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(98, 312, PLATE_W - 196, 70);
     ctx.fillStyle = '#4a2e16';
     ctx.fillRect(0, 385, PLATE_W, 105);
   } else if (act.id === 'botanical') {
-    // Bright sunlit conservatory sky + glasshouse mullions + garden terrace
+    // Sunlit sky + clouds + glasshouse iron arches
     const sky = ctx.createLinearGradient(0, 0, 0, 280);
-    sky.addColorStop(0, '#5ba4cf');
-    sky.addColorStop(0.65, '#a8dadc');
+    sky.addColorStop(0, '#4ea8de');
+    sky.addColorStop(0.65, '#90e0ef');
     sky.addColorStop(1, '#d8f3dc');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, PLATE_W, 280);
 
+    // Warm sunbeams
+    ctx.fillStyle = 'rgba(255, 251, 220, 0.18)';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(190 + i * 70, 0);
+      ctx.lineTo(230 + i * 70, 0);
+      ctx.lineTo(120 + i * 110, 295);
+      ctx.lineTo(55 + i * 110, 295);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // Glasshouse iron arches
-    ctx.strokeStyle = '#2d4a3e';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#264639';
+    ctx.lineWidth = 3.5;
     for (let x = 0; x <= PLATE_W; x += 93) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -289,20 +343,38 @@ function drawWorldEnvironment(ctx, act, seed, animTime) {
     ctx.beginPath();
     ctx.arc(280, 260, 250, Math.PI, 0);
     ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(280, 260, 175, Math.PI, 0);
+    ctx.stroke();
 
-    // Lush rolling hedge + stone terrace
+    // Lush rolling hedge + brick garden wall + stone terrace
+    ctx.fillStyle = '#1b4332';
+    ctx.fillRect(0, 240, PLATE_W, 60);
     ctx.fillStyle = '#2d6a4f';
-    ctx.fillRect(0, 250, PLATE_W, 55);
-    ctx.fillStyle = '#40916c';
-    for (let x = 20; x < PLATE_W; x += 52) {
+    for (let x = 16; x < PLATE_W; x += 44) {
       ctx.beginPath();
-      ctx.arc(x, 256, 30, Math.PI, 0);
+      ctx.arc(x, 246, 28, Math.PI, 0);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#40916c';
+    for (let x = 36; x < PLATE_W; x += 52) {
+      ctx.beginPath();
+      ctx.arc(x, 262, 22, Math.PI, 0);
       ctx.fill();
     }
     ctx.fillStyle = '#b79d7b';
     ctx.fillRect(0, 295, PLATE_W, 195);
-    ctx.fillStyle = '#cbb392';
+    ctx.fillStyle = '#d4be9e';
     ctx.fillRect(0, 295, PLATE_W, 16);
+    // Stone terrace tile grid
+    ctx.strokeStyle = 'rgba(70, 50, 30, 0.18)';
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x < PLATE_W; x += 70) {
+      ctx.beginPath();
+      ctx.moveTo(x, 311);
+      ctx.lineTo(x, PLATE_H);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#8b7355';
     ctx.fillRect(0, 390, PLATE_W, 100);
   } else if (act.id === 'observatory') {
