@@ -5,6 +5,7 @@
 
 import { FORGERS, tallyForgerEvidence } from '../core/differences.js';
 import { drawPlateScene, PLATE_H, PLATE_W } from '../world/worlds.js';
+import { renderCodexCanvas, renderGalleryCanvas } from './codex.js';
 
 export const LEFT_RECT = { x: 46, y: 42, w: PLATE_W, h: PLATE_H };
 export const RIGHT_RECT = { x: 674, y: 42, w: PLATE_W, h: PLATE_H };
@@ -26,6 +27,15 @@ export class GameRenderer {
     const W = this.canvas.width;
     const H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);
+
+    if (state.viewMode === 'gallery') {
+      renderGalleryCanvas(ctx, W, H);
+      return;
+    }
+    if (state.viewMode === 'codex') {
+      renderCodexCanvas(ctx, W, H);
+      return;
+    }
 
     const bg = ctx.createRadialGradient(W / 2, H * 0.4, 80, W / 2, H * 0.5, W * 0.75);
     bg.addColorStop(0, '#221c14');

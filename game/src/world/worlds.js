@@ -10,9 +10,11 @@ import {
   drawFluffyCloud,
   drawLighthouse,
   drawMoon,
+  drawObservatoryDome,
   drawRooftopCat,
   drawSailboat,
   drawSkyWithStarsAndComet,
+  drawWaterTank,
 } from './architecture.js';
 
 export const PLATE_W = 560;
@@ -55,7 +57,7 @@ export function generateCase(worldIdx, caseIdx) {
   for (const d of differences) diffBySlot.set(d.slotId, d);
 
   const stars = [];
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 34; i++) {
     stars.push({
       x: rng() * PLATE_W,
       y: 12 + rng() * 145,
@@ -91,19 +93,20 @@ export function generateCase(worldIdx, caseIdx) {
 function getWorldSlots(worldId, rng) {
   if (worldId === 'harbor' || worldId === 'rooftops') {
     return [
-      { slotId: 'moon', x: 86, y: 70, category: 'phase', label: 'Moon · Phase', logText: "the moon's phase changed" },
-      { slotId: 'constellation', x: 306, y: 46, category: 'missing', label: 'Constellation · Missing', logText: 'the star constellation faded' },
-      { slotId: 'comet', x: 382, y: 66, category: 'missing', label: 'Comet · Omission', logText: 'the shooting comet vanished' },
-      { slotId: 'balloon', x: 204, y: 74, category: 'color', label: 'Balloon · Pigment', logText: 'the hot-air balloon changed colour' },
-      { slotId: 'cloud', x: 472, y: 72, category: 'missing', label: 'Cloud · Missing', logText: 'the drifting cloud vanished' },
-      { slotId: 'clockHands', x: 186, y: 174, category: 'flip', label: 'Clocktower · Hands', logText: 'the clock hands jumped' },
-      { slotId: 'smoke', x: 132, y: 148, category: 'missing', label: 'Chimney · Smoke', logText: 'chimney smoke stopped rising' },
-      { slotId: 'windows', x: 88, y: 244, category: 'count', label: 'House · Windows', logText: 'lit house windows: 3 → 2' },
-      { slotId: 'dormer', x: 266, y: 204, category: 'shape', label: 'Attic · Window Shape', logText: 'the attic window changed shape' },
-      { slotId: 'roofCat', x: 318, y: 188, category: 'extra', label: 'Roof · Extra Cat', logText: 'an extra ginger cat appeared' },
-      { slotId: 'awning', x: 372, y: 282, category: 'color', label: 'Shop · Awning Hue', logText: 'the shop awning changed colour' },
-      { slotId: 'lighthouse', x: 486, y: 212, category: 'color', label: 'Lighthouse · Bands', logText: 'the lighthouse bands changed hue' },
-      { slotId: 'sailboatA', x: 162, y: 344, category: 'flip', label: 'Sloop · Tack', logText: 'the harbor sloop tacked around' },
+      { slotId: 'moon', x: 76, y: 68, category: 'phase', label: 'Moon · Phase', logText: "the moon's phase changed" },
+      { slotId: 'constellation', x: 256, y: 44, category: 'missing', label: 'Constellation · Missing', logText: 'the star constellation faded' },
+      { slotId: 'comet', x: 326, y: 74, category: 'missing', label: 'Comet · Omission', logText: 'the shooting comet vanished' },
+      { slotId: 'balloon', x: 174, y: 72, category: 'color', label: 'Balloon · Pigment', logText: 'the hot-air balloon changed colour' },
+      { slotId: 'cloud', x: 468, y: 72, category: 'missing', label: 'Cloud · Missing', logText: 'the drifting cloud vanished' },
+      { slotId: 'waterTank', x: 64, y: 158, category: 'count', label: 'Water Tank · Hoops', logText: 'water tank hoops: 3 → 2' },
+      { slotId: 'clockHands', x: 152, y: 172, category: 'flip', label: 'Clocktower · Hands', logText: 'the clock hands jumped' },
+      { slotId: 'observatory', x: 320, y: 162, category: 'flip', label: 'Observatory · Dome', logText: 'the observatory dome turned' },
+      { slotId: 'windows', x: 68, y: 244, category: 'count', label: 'House · Windows', logText: 'lit house windows: 3 → 2' },
+      { slotId: 'dormer', x: 236, y: 202, category: 'shape', label: 'Attic · Window Shape', logText: 'the attic window changed shape' },
+      { slotId: 'roofCat', x: 274, y: 190, category: 'extra', label: 'Roof · Extra Cat', logText: 'an extra ginger cat appeared' },
+      { slotId: 'awning', x: 344, y: 282, category: 'color', label: 'Shop · Awning Hue', logText: 'the shop awning changed colour' },
+      { slotId: 'lighthouse', x: 492, y: 214, category: 'color', label: 'Lighthouse · Bands', logText: 'the lighthouse bands changed hue' },
+      { slotId: 'sailboatA', x: 156, y: 346, category: 'flip', label: 'Sloop · Tack', logText: 'the harbor sloop tacked around' },
       { slotId: 'sailboatB', x: 356, y: 348, category: 'color', label: 'Cutter · Sail', logText: 'the cutter jib changed colour' },
       { slotId: 'pierLamp', x: 86, y: 404, category: 'light', label: 'Pier Lamp · Light', logText: 'the pier lamp went dark' },
       { slotId: 'crates', x: 422, y: 428, category: 'count', label: 'Crates · Stack', logText: 'pier crates: 3 → 4' },
@@ -136,13 +139,13 @@ function mut(scene, isSuspect, slotId) {
 
 export function drawPlateScene(ctx, scene, isSuspect, animTime) {
   if (scene.act.id === 'harbor' || scene.act.id === 'rooftops') {
-    drawHarborAndRooftops(ctx, scene, isSuspect, animTime);
+    drawHarborAndRooftops(ctx, scene, isSuspect);
   } else {
     drawThemedWorld(ctx, scene, isSuspect, animTime);
   }
 }
 
-function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
+function drawHarborAndRooftops(ctx, scene, isSuspect) {
   const pal = scene.palette;
   drawSkyWithStarsAndComet(
     ctx,
@@ -156,12 +159,11 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
     !mut(scene, isSuspect, 'constellation'),
   );
 
-  drawMoon(ctx, 86, 70, Boolean(mut(scene, isSuspect, 'moon')), pal.skyTop);
+  drawMoon(ctx, 76, 68, Boolean(mut(scene, isSuspect, 'moon')), pal.skyTop);
 
-  // Hot-air balloon
   const balColor = mut(scene, isSuspect, 'balloon') ? pal.altAccent : pal.accent;
   ctx.save();
-  ctx.translate(204, 74);
+  ctx.translate(174, 72);
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -176,17 +178,17 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
   ctx.strokeStyle = '#1e1b18';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.arc(0, 0, 15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#fef3c7';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 5.5, 15.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 5, 14.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   if (!mut(scene, isSuspect, 'cloud')) {
-    drawFluffyCloud(ctx, 472, 72);
+    drawFluffyCloud(ctx, 468, 72);
   }
 
   // Harbor water
@@ -200,25 +202,28 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
     ctx.fillRect(24 + ((i * 43 + scene.seed) % 500), 320 + (i % 4) * 14, 22, 2);
   }
 
-  // Townhouses & Clocktower
+  // Dense overlapping skyline (zero gaps across 560px)
+  drawObservatoryDome(ctx, 320, 174, mut(scene, isSuspect, 'observatory') ? -1 : 1);
+
   drawDetailedTownhouse(ctx, {
-    x: 28,
+    x: 14,
     y: 204,
-    w: 118,
+    w: 112,
     h: 106,
     wall: pal.houseA,
     roof: '#3d2c28',
     litRows: mut(scene, isSuspect, 'windows') ? 2 : 3,
-    chimneySmoke: !mut(scene, isSuspect, 'smoke'),
+    chimneySmoke: true,
     flowerBox: true,
   });
+  drawWaterTank(ctx, 64, 158, mut(scene, isSuspect, 'waterTank') ? 2 : 3);
 
-  drawClockTower(ctx, 186, 138, mut(scene, isSuspect, 'clockHands') ? -1 : 1);
+  drawClockTower(ctx, 152, 138, mut(scene, isSuspect, 'clockHands') ? -1 : 1);
 
   drawDetailedTownhouse(ctx, {
-    x: 218,
+    x: 184,
     y: 222,
-    w: 98,
+    w: 102,
     h: 88,
     wall: pal.houseB,
     roof: '#2d3748',
@@ -226,15 +231,14 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
     chimneySmoke: true,
     windowShape: mut(scene, isSuspect, 'dormer') ? 'round' : 'rect',
   });
-
   if (mut(scene, isSuspect, 'roofCat')) {
-    drawRooftopCat(ctx, 318, 192);
+    drawRooftopCat(ctx, 274, 192);
   }
 
   drawDetailedTownhouse(ctx, {
-    x: 322,
+    x: 290,
     y: 196,
-    w: 106,
+    w: 108,
     h: 114,
     wall: pal.houseC,
     roof: '#4a3228',
@@ -243,18 +247,27 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
     awningColor: mut(scene, isSuspect, 'awning') ? pal.altAccent : pal.accent,
   });
 
-  drawLighthouse(ctx, 486, 310, mut(scene, isSuspect, 'lighthouse') ? pal.altAccent : '#e11d48', true);
+  drawDetailedTownhouse(ctx, {
+    x: 398,
+    y: 214,
+    w: 76,
+    h: 96,
+    wall: '#5b6d82',
+    roof: '#2b3445',
+    litRows: 2,
+    chimneySmoke: true,
+  });
 
-  drawSailboat(ctx, 162, 344, mut(scene, isSuspect, 'sailboatA') ? -1 : 1, pal.accent, 0.95);
+  drawLighthouse(ctx, 492, 310, mut(scene, isSuspect, 'lighthouse') ? pal.altAccent : '#e11d48', true);
+
+  drawSailboat(ctx, 156, 346, mut(scene, isSuspect, 'sailboatA') ? -1 : 1, pal.accent, 0.95);
   drawSailboat(ctx, 356, 348, -1, mut(scene, isSuspect, 'sailboatB') ? pal.altAccent : pal.accent, 0.85);
 
-  // Cobblestone pier
   ctx.fillStyle = '#4b3d33';
   ctx.fillRect(0, 388, PLATE_W, 102);
   ctx.fillStyle = '#6b5748';
   ctx.fillRect(0, 388, PLATE_W, 10);
 
-  // Pier lamp
   const lampOn = !mut(scene, isSuspect, 'pierLamp');
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(83, 396, 6, 48);
@@ -269,7 +282,6 @@ function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
     ctx.fill();
   }
 
-  // Crates
   const crateN = mut(scene, isSuspect, 'crates') ? 4 : 3;
   for (let i = 0; i < crateN; i++) {
     const cx = 388 + (i % 2) * 28 + Math.floor(i / 2) * 14;
@@ -340,7 +352,7 @@ function drawThemedWorld(ctx, scene, isSuspect, animTime) {
 
     if (idx === 0) {
       drawMoon(ctx, 0, 0, shp === 1, pal.skyTop);
-    } else if (idx < 3) {
+    } else if (idx < 4) {
       drawFluffyCloud(ctx, 0, 0, col);
       if (!hide) {
         ctx.fillStyle = '#fef3c7';
@@ -348,8 +360,7 @@ function drawThemedWorld(ctx, scene, isSuspect, animTime) {
         ctx.arc(0, -14, 4, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (idx < 6) {
-      // Ornate arched alcove / telescope / crystal flask
+    } else if (idx < 7) {
       ctx.fillStyle = col;
       ctx.strokeStyle = '#1e1b18';
       ctx.lineWidth = 2;
@@ -366,7 +377,6 @@ function drawThemedWorld(ctx, scene, isSuspect, animTime) {
         ctx.fill();
       }
     } else {
-      // Botanical pot / lantern / timepiece on pedestal
       ctx.fillStyle = '#78350f';
       ctx.strokeStyle = '#1e1b18';
       ctx.lineWidth = 1.8;

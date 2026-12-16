@@ -49,6 +49,7 @@ const state = {
   pointer: { x: 0, y: 0, insidePlate: false, plate: 'right', localX: 0, localY: 0 },
   swabY: 0,
   swabTimer: 18,
+  viewMode: 'play', // 'play' | 'gallery' | 'codex'
   frozen: false,
 };
 
@@ -276,6 +277,12 @@ function applyShotQuery() {
   const params = new URLSearchParams(window.location.search);
   const shot = params.get('shot');
   if (!shot) return;
+
+  if (shot === 'gallery' || shot === 'codex') {
+    state.viewMode = shot;
+    state.frozen = true;
+    return;
+  }
 
   const act = Number(params.get('act') ?? 0);
   const cIdx = Number(params.get('case') ?? 0);
