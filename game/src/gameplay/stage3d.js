@@ -135,6 +135,9 @@ export class Stage3D {
         }
         if (obj.name === 'windmillHub') {
           obj.rotation.z = nowSec * 1.1;
+        } else if (obj.name === 'chronoAstrolabe') {
+          obj.rotation.y = nowSec * 0.6;
+          obj.position.y = 2.25 + Math.sin(nowSec * 1.4) * 0.08;
         } else if (obj.name === 'skyClouds') {
           obj.position.y = Math.sin(nowSec * 0.9) * 0.08;
         } else if (obj.name === 'weatherParticles') {

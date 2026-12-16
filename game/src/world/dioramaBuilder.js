@@ -51,6 +51,18 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   // Multi-tier sculpted terrain base & perimeter landmarks
   root.add(buildWorldTerrain(sceneData.act.id, sceneData.groundColor, getMat));
 
+  // Signature 3D Chrono-Astrolabe centerpiece hovering over the diorama
+  const astro = new THREE.Group();
+  astro.name = 'chronoAstrolabe';
+  astro.position.set(0, 2.25, 0);
+  const ringMat = getMat('#fbbf24', { emissive: '#b45309', metal: 0.85, rough: 0.2 });
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 8, 28), ringMat);
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 8, 24), ringMat);
+  r2.rotation.x = Math.PI / 3;
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), getMat('#2dd4bf', { emissive: '#0d9488' }));
+  astro.add(r1, r2, core);
+  root.add(astro);
+
   // Degree tick pegs around rim
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
@@ -265,31 +277,31 @@ function buildPropMesh(prop, isSuspect) {
     }
     case 'tower':
     case 'lighthouse': {
-      // Lathe tapered masonry shaft + balcony gallery + glass lantern cage + spire
-      const pts = [
-        new THREE.Vector2(0.38, 0),
-        new THREE.Vector2(0.34, 0.55),
-        new THREE.Vector2(0.29, 1.15),
-        new THREE.Vector2(0.36, 1.22),
-        new THREE.Vector2(0.24, 1.26),
-        new THREE.Vector2(0.24, 1.52),
-        new THREE.Vector2(0, 1.92),
+      // Striped red-and-white / terracotta-and-cream lighthouse with balcony & glass lantern
+      const whiteMat = getMat('#f8fafc', { opacity });
+      const stripeMat = getMat(cat === 'color' ? prop.colorB : '#e11d48', { opacity });
+      const segs = [
+        [0.38, 0.34, 0.42, 0.21, whiteMat],
+        [0.34, 0.31, 0.38, 0.61, stripeMat],
+        [0.31, 0.28, 0.38, 0.99, whiteMat],
       ];
-      const shaft = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), baseMat);
-      shaft.castShadow = true;
-      g.add(shaft);
-      // Balcony railing ring
-      const rail = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.03, 6, 16), darkMat);
+      for (const [rt, rb, h, y, m] of segs) {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rb, rt, h, 14), m);
+        cyl.position.y = y;
+        cyl.castShadow = true;
+        g.add(cyl);
+      }
+      const rail = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 6, 16), darkMat);
       rail.rotation.x = Math.PI / 2;
-      rail.position.y = 1.25;
+      rail.position.y = 1.2;
       g.add(rail);
       if (!omitTop) {
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.42, 12), darkMat);
-        cap.position.y = 1.74;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.44, 12), stripeMat);
+        cap.position.y = 1.66;
         g.add(cap);
       }
-      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10), glowMat);
-      lamp.position.y = 1.4;
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.24, 10), glowMat);
+      lamp.position.y = 1.34;
       g.add(lamp);
       break;
     }
@@ -317,7 +329,7 @@ function buildPropMesh(prop, isSuspect) {
         roofShape.closePath();
         const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 0.78, bevelEnabled: false });
         roofGeo.translate(0, 0.72, -0.39);
-        const roof = new THREE.Mesh(roofGeo, darkMat);
+        const roof = new THREE.Mesh(roofGeo, getMat('#b45309', { opacity }));
         roof.castShadow = true;
         g.add(roof);
         // Chimney + rising smoke puff
