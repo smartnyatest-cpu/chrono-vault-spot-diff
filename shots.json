@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover.jpg", "query": "?shot=play&act=0&case=0&found=3" },
+  { "name": "2-loupe-observatory.jpg", "query": "?shot=loupe&act=2&case=2&found=4" },
+  { "name": "3-botanical-hint.jpg", "query": "?shot=hint&act=1&case=1&found=2" },
+  { "name": "4-solved-apothecary.jpg", "query": "?shot=solved&act=3&case=0" }
+]
