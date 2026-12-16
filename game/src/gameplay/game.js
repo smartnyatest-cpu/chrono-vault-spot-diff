@@ -571,10 +571,9 @@ function applyShotQuery() {
       const lastDiff = diffs[0];
       const rp = stage.projectDiffToPlate(lastDiff, RIGHT_RECT, state.turntableYaw, true);
       if (rp) {
-        const cy = Math.max(RIGHT_RECT.y + 68, Math.min(RIGHT_RECT.y + RIGHT_RECT.h - 24, rp.y));
         state.callouts.push({
-          x: rp.x,
-          y: cy,
+          x: RIGHT_RECT.x + 150,
+          y: RIGHT_RECT.y + 58,
           text: `+${200 * count} · RIFT REPELLED · ${lastDiff.label}`,
           age: 0.15,
         });

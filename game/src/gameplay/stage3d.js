@@ -398,18 +398,6 @@ export class Stage3D {
     ctx.font = '600 10px Georgia, serif';
     ctx.fillStyle = ratio >= 1 ? '#2dd4bf' : '#d4a853';
     ctx.fillText(roman, cx, cy + 28);
-    if (ratio >= 1) {
-      ctx.fillStyle = 'rgba(15, 23, 28, 0.92)';
-      ctx.strokeStyle = '#2dd4bf';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(cx - 26, cy + 36, 52, 14, 7);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#5eead4';
-      ctx.font = '700 8px system-ui, sans-serif';
-      ctx.fillText('SPACE PULSE', cx, cy + 43.5);
-    }
     ctx.restore();
   }
 
@@ -504,30 +492,16 @@ export class Stage3D {
 
   drawUvReveal(ctx, x, y, nowSec) {
     ctx.save();
-    const r = 50 + Math.sin(nowSec * 3) * 3;
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.2)';
-    ctx.strokeStyle = 'rgba(216, 180, 254, 0.95)';
-    ctx.lineWidth = 2.2;
+    const r = 48 + Math.sin(nowSec * 3) * 3;
+    ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.92)';
+    ctx.lineWidth = 2;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(x, y, 22, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(24, 16, 36, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(x - 32, y - r - 18, 64, 15, 7);
-    ctx.fill();
-    ctx.fillStyle = '#e9d5ff';
-    ctx.font = '700 8.5px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('UV REVEAL', x, y - r - 10);
     ctx.restore();
   }
 

@@ -48,10 +48,9 @@ export function buildWorldTerrain(worldId, groundColor, getMat) {
       bollard.position.set(bx, 0.2, bz);
       grp.add(bollard);
     }
-    const gear = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 6, 12), getMat('#d4a853', { metal: 0.8, rough: 0.25 }));
-    gear.name = 'heroSpin';
-    gear.position.set(-2.35, 0.48, 1.75);
-    grp.add(gear);
+    const capstan = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 10), getMat('#d4a853', { metal: 0.8, rough: 0.25 }));
+    capstan.position.set(1.5, 0.22, 2.15);
+    grp.add(capstan);
   } else if (worldId === 'windmill') {
     const canal = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.06, 0.9), getMat('#0284c7', { rough: 0.25, metal: 0.3 }));
     canal.position.set(0, 0.02, 0.65);
