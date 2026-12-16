@@ -59,15 +59,26 @@ export class Stage3D {
     this.leftGroup = null;
     this.rightGroup = null;
 
-    // 3D Chrono-Rift Wave sweeping across the Suspect Turntable surface
+    // Multi-layer 3D Chrono-Rift Wave sweeping across the Suspect Turntable surface
     const swabMat = new THREE.MeshStandardMaterial({
       color: 0x2dd4bf,
       emissive: 0x0d9488,
-      emissiveIntensity: 0.95,
+      emissiveIntensity: 1.05,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.9,
     });
-    this.swabMesh = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.14, 0.18), swabMat);
+    const ribbonMat = new THREE.MeshStandardMaterial({
+      color: 0x8b5cf6,
+      emissive: 0x6d28d9,
+      emissiveIntensity: 0.75,
+      transparent: true,
+      opacity: 0.36,
+    });
+    this.swabMesh = new THREE.Group();
+    const coreBar = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.14, 0.18), swabMat);
+    const trailRibbon = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.04, 0.72), ribbonMat);
+    trailRibbon.position.set(0, -0.02, -0.36);
+    this.swabMesh.add(coreBar, trailRibbon);
     this.swabMesh.position.set(0, 0.14, -3.4);
     this.rightScene.add(this.swabMesh);
   }
@@ -200,8 +211,13 @@ export class Stage3D {
         if (obj.name === 'windmillHub') {
           obj.rotation.z = nowSec * 1.1;
         } else if (obj.name === 'chronoAstrolabe') {
-          obj.rotation.y = nowSec * 0.6;
+          obj.rotation.y = nowSec * (state.riftFreezeTimer > 0 ? 2.4 : 0.6);
           obj.position.y = 2.65 + Math.sin(nowSec * 1.4) * 0.08;
+        } else if (obj.name === 'heroSpin') {
+          obj.rotation.y = nowSec * 0.9;
+        } else if (obj.name === 'heroPulse') {
+          obj.rotation.y = nowSec * 0.7;
+          obj.position.y = 0.7 + Math.sin(nowSec * 2.2) * 0.07;
         } else if (obj.name === 'skyClouds') {
           obj.position.y = Math.sin(nowSec * 0.9) * 0.08;
         } else if (obj.name === 'weatherParticles') {
@@ -252,7 +268,7 @@ export class Stage3D {
     this.drawFrame(ctx, LEFT_RECT, 'ERA I · ORIGINAL TIMELINE', state.scene.act.trim);
     this.drawFrame(ctx, RIGHT_RECT, 'ERA II · CHRONO-RIFT SWEEPS GROUND', state.scene.act.trim);
     this.drawRiftBadge(ctx, RIGHT_RECT, state);
-    this.drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman);
+    this.drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman, state.astrolabeCharge || 0);
     this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
 
     if (state.uvTarget && !state.uvTarget.found) {
@@ -353,24 +369,47 @@ export class Stage3D {
     ctx.restore();
   }
 
-  drawRotationDial(ctx, cx, cy, yaw, roman) {
+  drawRotationDial(ctx, cx, cy, yaw, roman, charge = 0) {
     ctx.save();
     const deg = Math.round((((yaw * 180) / Math.PI) % 360 + 360) % 360);
     ctx.fillStyle = '#1b1610';
-    ctx.strokeStyle = '#d4a853';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(212, 168, 83, 0.35)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(cx, cy, 17, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Diegetic Chrono-Astrolabe charge ring (0..3)
+    const ratio = Math.min(1, Math.max(0, charge / 3));
+    if (ratio > 0) {
+      ctx.strokeStyle = ratio >= 1 ? '#2dd4bf' : '#d4a853';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+    }
+
     ctx.fillStyle = '#f4ead2';
     ctx.font = 'bold 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${deg}°`, cx, cy + 0.5);
     ctx.font = '600 10px Georgia, serif';
-    ctx.fillStyle = '#d4a853';
+    ctx.fillStyle = ratio >= 1 ? '#2dd4bf' : '#d4a853';
     ctx.fillText(roman, cx, cy + 28);
+    if (ratio >= 1) {
+      ctx.fillStyle = 'rgba(15, 23, 28, 0.92)';
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cx - 26, cy + 36, 52, 14, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#5eead4';
+      ctx.font = '700 8px system-ui, sans-serif';
+      ctx.fillText('SPACE PULSE', cx, cy + 43.5);
+    }
     ctx.restore();
   }
 
@@ -419,16 +458,21 @@ export class Stage3D {
   drawRiftBadge(ctx, rect, state) {
     if (state.phase !== 'play') return;
     ctx.save();
+    const frozen = (state.riftFreezeTimer || 0) > 0;
     const sweeping = state.swabZ > -3.35;
-    const label = sweeping ? 'CHRONO-RIFT · SWEEPING' : `RIFT WAVE IN ${Math.max(1, Math.ceil(state.swabTimer))}s`;
+    const label = frozen
+      ? `RIFT FROZEN · ${Math.ceil(state.riftFreezeTimer)}s`
+      : sweeping
+        ? 'CHRONO-RIFT · SWEEPING'
+        : `RIFT WAVE IN ${Math.max(1, Math.ceil(state.swabTimer))}s`;
     ctx.fillStyle = 'rgba(15, 23, 28, 0.88)';
-    ctx.strokeStyle = sweeping ? '#2dd4bf' : 'rgba(212, 168, 83, 0.55)';
+    ctx.strokeStyle = frozen ? '#38bdf8' : sweeping ? '#2dd4bf' : 'rgba(212, 168, 83, 0.55)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(rect.x + rect.w - 178, rect.y + 10, 168, 22, 11);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = sweeping ? '#5eead4' : '#fde68a';
+    ctx.fillStyle = frozen ? '#bae6fd' : sweeping ? '#5eead4' : '#fde68a';
     ctx.font = '700 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -460,16 +504,30 @@ export class Stage3D {
 
   drawUvReveal(ctx, x, y, nowSec) {
     ctx.save();
-    const r = 56 + Math.sin(nowSec * 3) * 3;
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
-    ctx.lineWidth = 2;
+    const r = 50 + Math.sin(nowSec * 3) * 3;
+    ctx.fillStyle = 'rgba(168, 85, 247, 0.2)';
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.95)';
+    ctx.lineWidth = 2.2;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(24, 16, 36, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(x - 32, y - r - 18, 64, 15, 7);
+    ctx.fill();
+    ctx.fillStyle = '#e9d5ff';
+    ctx.font = '700 8.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('UV REVEAL', x, y - r - 10);
     ctx.restore();
   }
 

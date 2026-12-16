@@ -143,4 +143,22 @@ export class SoundEngine {
       osc.stop(now + i * 0.08 + 0.52);
     });
   }
+
+  playPulse() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [392, 587.33, 783.99, 1174.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.05);
+      gain.gain.setValueAtTime(0.001, now + i * 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.09, now + i * 0.05 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.05 + 0.45);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + i * 0.05);
+      osc.stop(now + i * 0.05 + 0.48);
+    });
+  }
 }

@@ -325,10 +325,19 @@ function buildPropMesh(prop, isSuspect) {
         const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.44, 12), stripeMat);
         cap.position.y = 1.66;
         g.add(cap);
+        const finial = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), getMat('#d4a853', { metal: 0.8, rough: 0.2 }));
+        finial.position.y = 1.94;
+        g.add(finial);
       }
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.24, 10), glowMat);
       lamp.position.y = 1.34;
       g.add(lamp);
+      for (let s = 0; s < 4; s++) {
+        const a = (s / 4) * Math.PI * 2;
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.26, 4), darkMat);
+        strut.position.set(Math.cos(a) * 0.18, 1.34, Math.sin(a) * 0.18);
+        g.add(strut);
+      }
       break;
     }
     case 'house':
@@ -358,18 +367,28 @@ function buildPropMesh(prop, isSuspect) {
         const roof = new THREE.Mesh(roofGeo, getMat('#b45309', { opacity }));
         roof.castShadow = true;
         g.add(roof);
-        // Chimney + rising smoke puff
+        // Chimney + 3-puff rising smoke trail
         const chim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), darkMat);
         chim.position.set(0.22, 1.0, 0.14);
         g.add(chim);
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), getMat('#e2e8f0', { opacity: 0.65 }));
-        puff.position.set(0.24, 1.24, 0.14);
-        g.add(puff);
+        for (const [py, pr] of [[1.22, 0.07], [1.34, 0.09], [1.47, 0.06]]) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 8), getMat('#e2e8f0', { opacity: 0.65 }));
+          puff.position.set(0.24, py, 0.14);
+          g.add(puff);
+        }
       }
-      // Framed windows + shutters
+      // Stone doorstep + framed windows
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.14), trimMat);
+      step.position.set(0, 0.05, 0.4);
+      g.add(step);
       for (let i = 0; i < Math.min(countMod, 4); i++) {
+        const wx = -0.2 + (i % 2) * 0.4;
+        const wy = 0.28 + Math.floor(i / 2) * 0.24;
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.21, 0.04), darkMat);
+        frame.position.set(wx, wy, 0.33);
+        g.add(frame);
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.06), glowMat);
-        win.position.set(-0.2 + (i % 2) * 0.4, 0.28 + Math.floor(i / 2) * 0.24, 0.34);
+        win.position.set(wx, wy, 0.34);
         g.add(win);
       }
       break;
@@ -454,6 +473,12 @@ function buildPropMesh(prop, isSuspect) {
       const hull = new THREE.Mesh(hullGeo, darkMat);
       hull.castShadow = true;
       g.add(hull);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.03, 0.24), getMat('#b45309', { opacity }));
+      deck.position.y = 0.22;
+      g.add(deck);
+      const bowLamp = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), glowMat);
+      bowLamp.position.set(0.38, 0.26, 0);
+      g.add(bowLamp);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.88, 6), trimMat);
       mast.position.y = 0.56;
       g.add(mast);

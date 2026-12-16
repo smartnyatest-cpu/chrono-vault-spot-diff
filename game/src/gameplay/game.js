@@ -102,6 +102,8 @@ const state = {
   particles: [],
   swabZ: -3.4,
   swabTimer: 18,
+  astrolabeCharge: 0,
+  riftFreezeTimer: 0,
   viewMode: 'play',
   galleryPage: 0,
   dragging: false,
@@ -133,6 +135,8 @@ function loadCase(actIndex, caseIndex) {
   state.cameraZoom = state.targetZoom = 8.6;
   state.swabZ = -3.4;
   state.swabTimer = 18;
+  state.astrolabeCharge = 0;
+  state.riftFreezeTimer = 0;
   state.uvTarget = null;
   state.hintTarget = null;
   state.accusedForger = null;
@@ -269,6 +273,7 @@ function handlePlateClick(x, y) {
     const pts = 200 * state.streak;
     state.score += pts;
     state.streak = Math.min(5, state.streak + 1);
+    state.astrolabeCharge = Math.min(3, state.astrolabeCharge + 1);
     if (state.streak >= 2 && state.swabZ > -3.4) state.swabZ = Math.max(-3.4, state.swabZ - 1.1);
 
     const rp = stage.projectDiffToPlate(matched, rect, state.turntableYaw, isRight);
@@ -321,6 +326,22 @@ function triggerUvLamp() {
   if (unfound.length === 0) return;
   state.uvTarget = state.uvTarget ? null : unfound[unfound.length - 1];
   sound.playHint();
+  syncHud();
+}
+
+function triggerTemporalPulse() {
+  if (state.phase !== 'play' || state.viewMode !== 'play' || state.astrolabeCharge < 3) return;
+  state.astrolabeCharge = 0;
+  state.riftFreezeTimer = 8;
+  state.swabZ = Math.max(-3.4, state.swabZ - 2.0);
+  sound.playPulse();
+  showToast('Temporal Pulse! Chrono-Rift frozen for 8s');
+  state.callouts.push({
+    x: RIGHT_RECT.x + RIGHT_RECT.w / 2,
+    y: RIGHT_RECT.y + 92,
+    text: 'TEMPORAL PULSE · RIFT FROZEN 8s',
+    age: 0,
+  });
   syncHud();
 }
 
@@ -495,7 +516,10 @@ window.addEventListener('keydown', (ev) => {
     if (ui.casesModal.classList.contains('hidden')) openCasesModal();
     else ui.casesModal.classList.add('hidden');
   } else if (ev.key === ' ' || ev.key === 'Enter') {
-    if (state.phase === 'solved') { ev.preventDefault(); advanceCase(); }
+    if (state.phase === 'play' && ev.key === ' ') {
+      ev.preventDefault();
+      triggerTemporalPulse();
+    } else if (state.phase === 'solved') { ev.preventDefault(); advanceCase(); }
     else if (state.phase === 'timeout') { ev.preventDefault(); loadCase(state.actIndex, state.caseIndex); }
   }
 });
@@ -528,9 +552,10 @@ function applyShotQuery() {
     }
     if (diffs.length > 5) diffs[diffs.length - 1].cleaned = true;
     state.streak = Math.min(5, foundN + 1);
+    state.astrolabeCharge = 3;
     state.timeLeft = state.scene.timeLimit - 24;
     state.swabZ = -0.35;
-    state.uvTarget = diffs[Math.min(foundN + 1, diffs.length - 1)];
+    state.uvTarget = diffs.find((d) => !d.found && !d.cleaned && d.zone !== 'back') || diffs[Math.min(count, diffs.length - 1)];
     if (shot === 'backside') {
       state.turntableYaw = state.targetYaw = 3.25;
       state.skyPreset = 'sunset';
@@ -577,8 +602,12 @@ function loop(now) {
 
   if (!state.frozen && state.viewMode === 'play' && state.phase === 'play' && ui.casesModal.classList.contains('hidden')) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
-    state.swabTimer -= dt;
-    if (state.swabTimer <= 0) {
+    if (state.riftFreezeTimer > 0) {
+      state.riftFreezeTimer = Math.max(0, state.riftFreezeTimer - dt);
+    } else {
+      state.swabTimer -= dt;
+    }
+    if (state.riftFreezeTimer <= 0 && state.swabTimer <= 0) {
       state.swabZ += dt * 0.42;
       for (const d of state.scene.differences) {
         if (!d.found && !d.cleaned) {
