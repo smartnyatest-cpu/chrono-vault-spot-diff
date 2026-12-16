@@ -38,11 +38,11 @@ export class Stage3D {
     this.leftGroup = null;
     this.rightGroup = null;
 
-    // 3D Restorer Swab sweeping across the Suspect Turntable surface
+    // 3D Chrono-Rift Wave sweeping across the Suspect Turntable surface
     const swabMat = new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.9,
+      color: 0x2dd4bf,
+      emissive: 0x0d9488,
+      emissiveIntensity: 0.95,
       transparent: true,
       opacity: 0.85,
     });
@@ -175,9 +175,9 @@ export class Stage3D {
     this.renderer.setScissor(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
     this.renderer.render(this.rightScene, this.camera);
 
-    // 2D Overlay framing, markers, candle, log, slip cards
-    this.drawFrame(ctx, LEFT_RECT, 'THE ORIGINAL · 3D TURNTABLE', state.scene.act.trim);
-    this.drawFrame(ctx, RIGHT_RECT, 'THE FORGERY · RESTORER SWEEPS GROUND', state.scene.act.trim);
+    // 2D Overlay framing, markers, candle, log, anomaly seals
+    this.drawFrame(ctx, LEFT_RECT, 'ERA I · ORIGINAL TIMELINE', state.scene.act.trim);
+    this.drawFrame(ctx, RIGHT_RECT, 'ERA II · CHRONO-RIFT SWEEPS GROUND', state.scene.act.trim);
     this.drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman);
     this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
 
@@ -462,9 +462,9 @@ export class Stage3D {
       .map((d) => `(${d.num}) ${d.logText}`)
       .join('   ·   ');
     ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillStyle = '#d4a853';
+    ctx.fillStyle = '#2dd4bf';
     ctx.textAlign = 'left';
-    ctx.fillText("FORGER'S LOG", 66, y + 22);
+    ctx.fillText('TEMPORAL LOG', 66, y + 22);
     ctx.font = 'italic 12px Georgia, serif';
     ctx.fillStyle = foundLogs ? '#f4ead2' : '#a69982';
     ctx.fillText(foundLogs || 'Rotate turntables (Q / E or drag) to spot slips hidden round the back', 168, y + 22);
@@ -490,7 +490,7 @@ export class Stage3D {
 
       ctx.font = '700 9px system-ui, sans-serif';
       ctx.fillStyle = d.found ? '#fbbf24' : d.cleaned ? '#fb7185' : '#857761';
-      ctx.fillText(d.cleaned ? 'WIPED' : d.found ? d.category.toUpperCase() : 'SLIP', cx + cardW / 2, cy + 50);
+      ctx.fillText(d.cleaned ? 'LOST' : d.found ? d.category.toUpperCase() : 'RIFT', cx + cardW / 2, cy + 50);
     });
 
     const { counts, suspect } = tallyForgerEvidence(diffs);

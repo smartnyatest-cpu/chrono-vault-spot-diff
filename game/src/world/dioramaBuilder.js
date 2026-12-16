@@ -265,18 +265,31 @@ function buildPropMesh(prop, isSuspect) {
     }
     case 'tower':
     case 'lighthouse': {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.45, 12), baseMat);
-      body.position.y = 0.72;
-      body.castShadow = true;
-      g.add(body);
+      // Lathe tapered masonry shaft + balcony gallery + glass lantern cage + spire
+      const pts = [
+        new THREE.Vector2(0.38, 0),
+        new THREE.Vector2(0.34, 0.55),
+        new THREE.Vector2(0.29, 1.15),
+        new THREE.Vector2(0.36, 1.22),
+        new THREE.Vector2(0.24, 1.26),
+        new THREE.Vector2(0.24, 1.52),
+        new THREE.Vector2(0, 1.92),
+      ];
+      const shaft = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), baseMat);
+      shaft.castShadow = true;
+      g.add(shaft);
+      // Balcony railing ring
+      const rail = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.03, 6, 16), darkMat);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.y = 1.25;
+      g.add(rail);
       if (!omitTop) {
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.55, 12), darkMat);
-        cap.position.y = 1.65;
-        cap.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.42, 12), darkMat);
+        cap.position.y = 1.74;
         g.add(cap);
       }
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), glowMat);
-      lamp.position.set(0, 1.32, 0.24);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10), glowMat);
+      lamp.position.y = 1.4;
       g.add(lamp);
       break;
     }
@@ -284,27 +297,41 @@ function buildPropMesh(prop, isSuspect) {
     case 'chalet': {
       const brickTex = getProceduralTexture('brick', color);
       const wallMat = new THREE.MeshStandardMaterial({ color, map: brickTex, roughness: 0.72, transparent: opacity < 1, opacity });
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.68, 0.66), wallMat);
-      box.position.y = 0.34;
+      // Stone plinth + main walls + timber beams
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 0.72), darkMat);
+      plinth.position.y = 0.06;
+      g.add(plinth);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, 0.66), wallMat);
+      box.position.y = 0.42;
       box.castShadow = true;
       g.add(box);
       if (!omitTop) {
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.48, 4), darkMat);
-        roof.position.y = 0.9;
-        roof.rotation.y = Math.PI / 4;
+        // Extruded pitched gable roof with overhanging eaves
+        const roofShape = new THREE.Shape();
+        roofShape.moveTo(-0.46, 0);
+        roofShape.lineTo(0, 0.42);
+        roofShape.lineTo(0.46, 0);
+        roofShape.lineTo(0.38, -0.05);
+        roofShape.lineTo(0, 0.32);
+        roofShape.lineTo(-0.38, -0.05);
+        roofShape.closePath();
+        const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 0.78, bevelEnabled: false });
+        roofGeo.translate(0, 0.72, -0.39);
+        const roof = new THREE.Mesh(roofGeo, darkMat);
         roof.castShadow = true;
         g.add(roof);
         // Chimney + rising smoke puff
-        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), darkMat);
-        chim.position.set(0.22, 0.95, 0.12);
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), darkMat);
+        chim.position.set(0.22, 1.0, 0.14);
         g.add(chim);
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), getMat('#e2e8f0', { opacity: 0.65 }));
-        puff.position.set(0.24, 1.2, 0.12);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), getMat('#e2e8f0', { opacity: 0.65 }));
+        puff.position.set(0.24, 1.24, 0.14);
         g.add(puff);
       }
+      // Framed windows + shutters
       for (let i = 0; i < Math.min(countMod, 4); i++) {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.05), glowMat);
-        win.position.set(-0.2 + (i % 2) * 0.4, 0.24 + Math.floor(i / 2) * 0.24, 0.34);
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.06), glowMat);
+        win.position.set(-0.2 + (i % 2) * 0.4, 0.28 + Math.floor(i / 2) * 0.24, 0.34);
         g.add(win);
       }
       break;
@@ -377,13 +404,29 @@ function buildPropMesh(prop, isSuspect) {
       break;
     }
     case 'boat': {
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.34), darkMat);
-      hull.position.y = 0.11;
+      // Sculpted boat hull + mast + twin triangular sails
+      const hullShape = new THREE.Shape();
+      hullShape.moveTo(-0.42, 0.14);
+      hullShape.lineTo(0.42, 0.14);
+      hullShape.lineTo(0.26, -0.06);
+      hullShape.lineTo(-0.28, -0.06);
+      hullShape.closePath();
+      const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.28, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 });
+      hullGeo.translate(0, 0.08, -0.14);
+      const hull = new THREE.Mesh(hullGeo, darkMat);
       hull.castShadow = true;
       g.add(hull);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.88, 6), trimMat);
+      mast.position.y = 0.56;
+      g.add(mast);
       if (!omitTop) {
-        const sail = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 3), baseMat);
-        sail.position.y = 0.58;
+        const sailShape = new THREE.Shape();
+        sailShape.moveTo(0.03, 0);
+        sailShape.lineTo(0.36, 0);
+        sailShape.lineTo(0.03, 0.68);
+        sailShape.closePath();
+        const sail = new THREE.Mesh(new THREE.ExtrudeGeometry(sailShape, { depth: 0.02, bevelEnabled: false }), baseMat);
+        sail.position.y = 0.24;
         g.add(sail);
       }
       break;
