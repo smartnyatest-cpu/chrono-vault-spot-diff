@@ -1,12 +1,12 @@
 /**
- * Main game controller: state loop, mouse/keyboard controls,
- * case archive modal, and deterministic ?shot= inspection hooks.
+ * Main game controller: state loop, mouse/keyboard controls, UV Lamp,
+ * 120-painting Gallery modal, and deterministic ?shot= inspection hooks.
  */
 
-import { SoundEngine } from './audio.js';
-import { ACTS } from './differences.js';
+import { SoundEngine } from '../audio/sound.js';
+import { WORLDS } from '../core/differences.js';
+import { generateCase } from '../world/worlds.js';
 import { GameRenderer, LEFT_RECT, RIGHT_RECT } from './renderer.js';
-import { generateCase } from './scenes.js';
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new GameRenderer(canvas);
@@ -24,6 +24,7 @@ const ui = {
   btnCases: document.getElementById('btn-cases'),
   btnCloseCases: document.getElementById('btn-close-cases'),
   btnLoupe: document.getElementById('btn-loupe'),
+  btnUv: document.getElementById('btn-uv'),
   btnHint: document.getElementById('btn-hint'),
   btnAudio: document.getElementById('btn-audio'),
   casesModal: document.getElementById('cases-modal'),
@@ -36,11 +37,12 @@ const state = {
   caseIndex: 0,
   modalAct: 0,
   scene: null,
-  phase: 'play', // 'play' | 'solved' | 'timeout'
+  phase: 'play',
   score: 0,
   streak: 1,
-  timeLeft: 120,
+  timeLeft: 130,
   loupeActive: false,
+  uvTarget: null,
   hintTarget: null,
   misses: [],
   callouts: [],
@@ -51,15 +53,15 @@ const state = {
 };
 
 function loadCase(actIndex, caseIndex) {
-  state.actIndex = ((actIndex % ACTS.length) + ACTS.length) % ACTS.length;
-  const nCases = ACTS[state.actIndex].cases.length;
-  state.caseIndex = ((caseIndex % nCases) + nCases) % nCases;
+  state.actIndex = ((actIndex % WORLDS.length) + WORLDS.length) % WORLDS.length;
+  state.caseIndex = ((caseIndex % 12) + 12) % 12;
   state.scene = generateCase(state.actIndex, state.caseIndex);
   state.phase = 'play';
   state.streak = 1;
   state.timeLeft = state.scene.timeLimit;
   state.swabY = 0;
   state.swabTimer = 18;
+  state.uvTarget = null;
   state.hintTarget = null;
   state.misses = [];
   state.callouts = [];
@@ -72,14 +74,15 @@ function syncHud() {
   const found = state.scene.differences.filter((d) => d.found).length;
   const remaining = total - found;
 
-  ui.act.textContent = `Act ${act.roman} · ${act.title}`;
-  ui.caseTitle.textContent = `Case ${String(state.caseIndex + 1).padStart(2, '0')} — ${state.scene.title}`;
+  ui.act.textContent = `Wing ${act.roman} · ${act.title}`;
+  ui.caseTitle.textContent = `Painting ${state.actIndex * 12 + state.caseIndex + 1} of 120 — ${state.scene.title}`;
   ui.found.textContent = String(found);
   ui.total.textContent = String(total);
   ui.remaining.textContent = String(remaining);
   ui.score.textContent = state.score.toLocaleString();
   ui.streak.textContent = `×${state.streak}`;
   ui.btnLoupe.classList.toggle('active', state.loupeActive);
+  if (ui.btnUv) ui.btnUv.classList.toggle('active', Boolean(state.uvTarget));
 
   ui.pips.innerHTML = '';
   for (let i = 0; i < total; i++) {
@@ -109,11 +112,8 @@ function hitPlate(x, y) {
 
 function handlePlateClick(x, y) {
   if (state.phase !== 'play') {
-    if (state.phase === 'solved') {
-      advanceCase();
-    } else {
-      loadCase(state.actIndex, state.caseIndex);
-    }
+    if (state.phase === 'solved') advanceCase();
+    else loadCase(state.actIndex, state.caseIndex);
     return;
   }
 
@@ -135,6 +135,7 @@ function handlePlateClick(x, y) {
     matched.found = true;
     matched.foundAt = performance.now() / 1000;
     if (state.hintTarget === matched) state.hintTarget = null;
+    if (state.uvTarget === matched) state.uvTarget = null;
 
     const pts = 200 * state.streak;
     state.score += pts;
@@ -148,8 +149,7 @@ function handlePlateClick(x, y) {
     sound.playFind(state.streak);
 
     if (state.scene.differences.every((d) => d.found || d.cleaned)) {
-      const timeBonus = Math.round(state.timeLeft * 12);
-      state.score += timeBonus + 500;
+      state.score += Math.round(state.timeLeft * 12) + 500;
       state.phase = 'solved';
       sound.playSolved();
     }
@@ -159,19 +159,26 @@ function handlePlateClick(x, y) {
     state.timeLeft = Math.max(0, state.timeLeft - 3);
     state.misses.push({ x, y, age: 0 });
     sound.playMiss();
-    if (state.timeLeft <= 0) {
-      state.phase = 'timeout';
-    }
+    if (state.timeLeft <= 0) state.phase = 'timeout';
     syncHud();
   }
 }
 
 function triggerHint() {
   if (state.phase !== 'play') return;
-  const unfound = state.scene.differences.filter((d) => !d.found);
+  const unfound = state.scene.differences.filter((d) => !d.found && !d.cleaned);
   if (unfound.length === 0) return;
   state.hintTarget = unfound[0];
   state.timeLeft = Math.max(1, state.timeLeft - 5);
+  sound.playHint();
+  syncHud();
+}
+
+function triggerUvLamp() {
+  if (state.phase !== 'play') return;
+  const unfound = state.scene.differences.filter((d) => !d.found && !d.cleaned);
+  if (unfound.length === 0) return;
+  state.uvTarget = state.uvTarget ? null : unfound[unfound.length - 1];
   sound.playHint();
   syncHud();
 }
@@ -182,12 +189,8 @@ function toggleLoupe() {
 }
 
 function advanceCase() {
-  const nCases = ACTS[state.actIndex].cases.length;
-  if (state.caseIndex + 1 < nCases) {
-    loadCase(state.actIndex, state.caseIndex + 1);
-  } else {
-    loadCase(state.actIndex + 1, 0);
-  }
+  if (state.caseIndex + 1 < 12) loadCase(state.actIndex, state.caseIndex + 1);
+  else loadCase(state.actIndex + 1, 0);
 }
 
 function openCasesModal() {
@@ -198,10 +201,10 @@ function openCasesModal() {
 
 function renderCasesModal() {
   ui.actTabs.innerHTML = '';
-  ACTS.forEach((act, idx) => {
+  WORLDS.forEach((world, idx) => {
     const btn = document.createElement('button');
     btn.className = `brass-btn${idx === state.modalAct ? ' active' : ''}`;
-    btn.textContent = `${act.roman}. ${act.title}`;
+    btn.textContent = `${world.roman}. ${world.title}`;
     btn.addEventListener('click', () => {
       state.modalAct = idx;
       renderCasesModal();
@@ -209,19 +212,19 @@ function renderCasesModal() {
     ui.actTabs.appendChild(btn);
   });
 
-  const act = ACTS[state.modalAct];
+  const world = WORLDS[state.modalAct];
   ui.caseGrid.innerHTML = '';
-  act.cases.forEach((title, idx) => {
+  for (let idx = 0; idx < 12; idx++) {
     const tile = document.createElement('button');
     const isCur = state.modalAct === state.actIndex && idx === state.caseIndex;
     tile.className = `case-tile${isCur ? ' current' : ''}`;
-    tile.innerHTML = `<strong>Case ${String(idx + 1).padStart(2, '0')}</strong><span>${title}</span><small>${act.diffCount} differences</small>`;
+    tile.innerHTML = `<strong>Painting ${state.modalAct * 12 + idx + 1}</strong><span>${world.title}</span><small>${world.diffCount} slips</small>`;
     tile.addEventListener('click', () => {
       loadCase(state.modalAct, idx);
       ui.casesModal.classList.add('hidden');
     });
     ui.caseGrid.appendChild(tile);
-  });
+  }
 }
 
 canvas.addEventListener('mousemove', (ev) => {
@@ -232,21 +235,18 @@ canvas.addEventListener('mousemove', (ev) => {
     : { x, y, insidePlate: false, plate: 'right', localX: 0, localY: 0 };
 });
 
-canvas.addEventListener('mouseleave', () => {
-  state.pointer.insidePlate = false;
-});
-
+canvas.addEventListener('mouseleave', () => { state.pointer.insidePlate = false; });
 canvas.addEventListener('click', (ev) => {
   const { x, y } = toCanvasCoords(ev);
   handlePlateClick(x, y);
 });
-
 canvas.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
   toggleLoupe();
 });
 
 ui.btnLoupe.addEventListener('click', toggleLoupe);
+if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
 ui.btnHint.addEventListener('click', triggerHint);
 ui.btnCases.addEventListener('click', openCasesModal);
 ui.btnCloseCases.addEventListener('click', () => ui.casesModal.classList.add('hidden'));
@@ -257,6 +257,7 @@ ui.btnAudio.addEventListener('click', () => {
 
 window.addEventListener('keydown', (ev) => {
   if (ev.key === 'h' || ev.key === 'H') triggerHint();
+  else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
   else if (ev.key === 'l' || ev.key === 'L') toggleLoupe();
   else if (ev.key === 'm' || ev.key === 'M') {
     const muted = sound.toggleMute();
@@ -266,17 +267,11 @@ window.addEventListener('keydown', (ev) => {
     if (ui.casesModal.classList.contains('hidden')) openCasesModal();
     else ui.casesModal.classList.add('hidden');
   } else if (ev.key === ' ' || ev.key === 'Enter') {
-    if (state.phase === 'solved') {
-      ev.preventDefault();
-      advanceCase();
-    } else if (state.phase === 'timeout') {
-      ev.preventDefault();
-      loadCase(state.actIndex, state.caseIndex);
-    }
+    if (state.phase === 'solved') { ev.preventDefault(); advanceCase(); }
+    else if (state.phase === 'timeout') { ev.preventDefault(); loadCase(state.actIndex, state.caseIndex); }
   }
 });
 
-// Deterministic ?shot= hooks for clean screenshot verification
 function applyShotQuery() {
   const params = new URLSearchParams(window.location.search);
   const shot = params.get('shot');
@@ -290,15 +285,18 @@ function applyShotQuery() {
 
   if (shot === 'play' || shot === 'loupe' || shot === 'hint') {
     const diffs = state.scene.differences;
-    for (let i = 0; i < Math.min(foundN, diffs.length - 1); i++) {
+    for (let i = 0; i < Math.min(foundN, diffs.length - 2); i++) {
       diffs[i].found = true;
       diffs[i].foundAt = 0;
       state.score += 200 * (i + 1);
     }
+    if (shot === 'play' && diffs.length > 5) {
+      diffs[diffs.length - 1].cleaned = true;
+    }
     state.streak = Math.min(5, foundN + 1);
     state.timeLeft = state.scene.timeLimit - 24;
     state.swabY = 148;
-    state.swabTimer = 11;
+    state.uvTarget = diffs[Math.min(foundN + 1, diffs.length - 1)];
 
     if (shot === 'loupe') {
       const target = diffs[Math.min(foundN, diffs.length - 1)];
@@ -338,12 +336,7 @@ function loop(now) {
       for (const d of state.scene.differences) {
         if (!d.found && !d.cleaned && d.y <= state.swabY - 12) {
           d.cleaned = true;
-          state.callouts.push({
-            x: RIGHT_RECT.x + d.x,
-            y: RIGHT_RECT.y + d.y,
-            text: `WIPED · ${d.label}`,
-            age: 0,
-          });
+          state.callouts.push({ x: RIGHT_RECT.x + d.x, y: RIGHT_RECT.y + d.y, text: `WIPED · ${d.label}`, age: 0 });
           syncHud();
         }
       }

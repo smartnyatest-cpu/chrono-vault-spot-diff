@@ -1,5 +1,5 @@
 /**
- * Deterministic PRNG and geometry utilities for seeded procedural scenes.
+ * Deterministic PRNG and seeded geometry helpers.
  */
 
 export function mulberry32(seed) {
@@ -32,8 +32,4 @@ export function shuffle(rng, list) {
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
-}
-
-export function clamp(val, min, max) {
-  return Math.max(min, Math.min(max, val));
 }
