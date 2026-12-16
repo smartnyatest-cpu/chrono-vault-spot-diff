@@ -563,7 +563,9 @@ export class Stage3D {
     ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
     ctx.font = '700 12px system-ui, sans-serif';
     const tw = ctx.measureText(c.text).width + 18;
-    const bx = Math.max(20, Math.min(1260 - tw, c.x - tw / 2));
+    const minX = c.x >= RIGHT_RECT.x ? RIGHT_RECT.x + 10 : 20;
+    const maxX = c.x <= LEFT_RECT.x + LEFT_RECT.w ? LEFT_RECT.x + LEFT_RECT.w - 10 - tw : 1260 - tw;
+    const bx = Math.max(minX, Math.min(maxX, c.x - tw / 2));
     const by = c.y - 36 - t * 18;
     ctx.fillStyle = 'rgba(20, 16, 10, 0.94)';
     ctx.strokeStyle = '#fbbf24';
