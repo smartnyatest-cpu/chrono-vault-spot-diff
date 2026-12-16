@@ -1,17 +1,42 @@
 /**
- * Main 3D game controller: synchronized Q/E & drag turntable rotation,
- * 3D screen-projected hit testing, tactical Restorer Swab repel,
- * 180-diorama Gallery, 20-Kind Codex, and deterministic ?shot= hooks.
+ * Main 3D game controller: synchronized Q/E, mouse & touch turntable rotation,
+ * Three.js Raycaster + 2D fallback hit testing, Chrono-Agent accusation,
+ * tactical Chrono-Rift repel, 180-diorama Gallery, 20-Kind Codex, and ?shot= hooks.
  */
 
 import { SoundEngine } from '../audio/sound.js';
-import { DIORAMAS_PER_WORLD, WORLDS } from '../core/differences.js';
+import { DIORAMAS_PER_WORLD, dioramaTitle, FORGERS, WORLDS } from '../core/differences.js';
 import { generate3dCase } from '../world/worlds3d.js';
-import { render3dCodex, render3dGallery } from './codex.js';
-import { LEFT_RECT, RIGHT_RECT, Stage3D } from './stage3d.js';
+import { getGalleryHit, render3dCodex, render3dGallery } from './codex.js';
+import { ACCUSE_BTNS, LEFT_RECT, RIGHT_RECT, Stage3D } from './stage3d.js';
+
+const STORAGE_KEY = 'chrono_vault_progress_v2';
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : { solved: {} };
+  } catch (_) {
+    return { solved: {} };
+  }
+}
+
+function saveCaseProgress(actIdx, caseIdx, score, stars) {
+  const prog = loadProgress();
+  const key = `${actIdx}-${caseIdx}`;
+  const prev = prog.solved[key];
+  prog.solved[key] = {
+    bestScore: Math.max(prev?.bestScore || 0, score),
+    stars: Math.max(prev?.stars || 0, stars),
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+  } catch (_) {}
+}
 
 const webglCanvas = document.getElementById('webgl-canvas');
 const overlayCanvas = document.getElementById('overlay-canvas');
+const toastEl = document.getElementById('toast');
 const stage = new Stage3D(webglCanvas, overlayCanvas);
 const sound = new SoundEngine();
 
@@ -36,9 +61,19 @@ const ui = {
   btnHint: document.getElementById('btn-hint'),
   btnAudio: document.getElementById('btn-audio'),
   casesModal: document.getElementById('cases-modal'),
+  modalTitle: document.getElementById('modal-progress-title'),
   actTabs: document.getElementById('act-tabs'),
   caseGrid: document.getElementById('case-grid'),
 };
+
+let toastTimer = null;
+function showToast(msg) {
+  if (!toastEl) return;
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
 
 const state = {
   actIndex: 0,
@@ -50,24 +85,40 @@ const state = {
   streak: 1,
   timeLeft: 135,
   turntableYaw: 0.42,
+  targetYaw: 0.42,
   cameraPitch: 0.56,
+  targetPitch: 0.56,
   cameraZoom: 8.6,
-  skyPreset: null, // null (world default) | 'daylight' | 'sunset' | 'night'
+  targetZoom: 8.6,
+  skyPreset: null,
   xrayActive: false,
   uvTarget: null,
   hintTarget: null,
+  accusedForger: null,
+  accusedCorrect: false,
+  hoverRel: null,
   misses: [],
   callouts: [],
   particles: [],
   swabZ: -3.4,
   swabTimer: 18,
   viewMode: 'play',
+  galleryPage: 0,
   dragging: false,
   dragMoved: false,
   lastDragX: 0,
   lastDragY: 0,
+  pinchDist: null,
   frozen: false,
 };
+
+function setViewMode(mode) {
+  state.viewMode = mode;
+  if (ui.btnGallery) ui.btnGallery.classList.toggle('active', mode === 'gallery');
+  if (ui.btnCodex) ui.btnCodex.classList.toggle('active', mode === 'codex');
+  if (mode === 'gallery') render3dGallery(stage, state.galleryPage);
+  else if (mode === 'codex') render3dCodex(stage);
+}
 
 function loadCase(actIndex, caseIndex) {
   state.actIndex = ((actIndex % WORLDS.length) + WORLDS.length) % WORLDS.length;
@@ -77,15 +128,19 @@ function loadCase(actIndex, caseIndex) {
   state.phase = 'play';
   state.streak = 1;
   state.timeLeft = state.scene.timeLimit;
-  state.turntableYaw = 0.42;
+  state.turntableYaw = state.targetYaw = 0.42;
+  state.cameraPitch = state.targetPitch = 0.56;
+  state.cameraZoom = state.targetZoom = 8.6;
   state.swabZ = -3.4;
   state.swabTimer = 18;
   state.uvTarget = null;
   state.hintTarget = null;
+  state.accusedForger = null;
+  state.accusedCorrect = false;
   state.misses = [];
   state.callouts = [];
   state.particles = [];
-  state.viewMode = 'play';
+  setViewMode('play');
   syncHud();
 }
 
@@ -93,7 +148,7 @@ function syncHud() {
   const act = state.scene.act;
   const total = state.scene.differences.length;
   const found = state.scene.differences.filter((d) => d.found).length;
-  const remaining = total - found;
+  const remaining = state.scene.differences.filter((d) => !d.found && !d.cleaned).length;
 
   ui.act.textContent = `Wing ${act.roman} · ${act.title}`;
   ui.caseTitle.textContent = `#${state.actIndex * DIORAMAS_PER_WORLD + state.caseIndex + 1}/180 · ${state.scene.title.split(' ').slice(0, 3).join(' ')}`;
@@ -106,18 +161,18 @@ function syncHud() {
   if (ui.btnUv) ui.btnUv.classList.toggle('active', Boolean(state.uvTarget));
 
   ui.pips.innerHTML = '';
-  for (let i = 0; i < total; i++) {
+  state.scene.differences.forEach((d) => {
     const pip = document.createElement('span');
-    pip.className = `pip${i < found ? ' found' : ''}`;
+    pip.className = `pip${d.found ? ' found' : d.cleaned ? ' lost' : ''}`;
     ui.pips.appendChild(pip);
-  }
+  });
 }
 
-function toCanvasCoords(ev) {
+function toCanvasCoords(clientX, clientY) {
   const rect = overlayCanvas.getBoundingClientRect();
   return {
-    x: ((ev.clientX - rect.left) / rect.width) * overlayCanvas.width,
-    y: ((ev.clientY - rect.top) / rect.height) * overlayCanvas.height,
+    x: ((clientX - rect.left) / rect.width) * overlayCanvas.width,
+    y: ((clientY - rect.top) / rect.height) * overlayCanvas.height,
   };
 }
 
@@ -127,9 +182,32 @@ function hitPlate(x, y) {
   return null;
 }
 
+function completeCase(won) {
+  state.phase = won ? 'solved' : 'timeout';
+  if (won) {
+    const foundCount = state.scene.differences.filter((d) => d.found).length;
+    const stars = foundCount === state.scene.differences.length ? 3 : foundCount >= state.scene.differences.length - 1 ? 2 : 1;
+    state.score += Math.round(state.timeLeft * 12) + 500;
+    saveCaseProgress(state.actIndex, state.caseIndex, state.score, stars);
+    sound.playSolved();
+  }
+  syncHud();
+}
+
 function handlePlateClick(x, y) {
-  if (state.viewMode !== 'play') {
-    state.viewMode = 'play';
+  if (state.viewMode === 'gallery') {
+    const hit = getGalleryHit(x, y, state.galleryPage);
+    if (hit) {
+      sound.playClick();
+      loadCase(hit.worldIdx, hit.modelIdx);
+      showToast(`Loaded #${hit.worldIdx * DIORAMAS_PER_WORLD + hit.modelIdx + 1} · ${state.scene.title}`);
+    } else {
+      setViewMode('play');
+    }
+    return;
+  }
+  if (state.viewMode === 'codex') {
+    setViewMode('play');
     return;
   }
   if (state.phase !== 'play') {
@@ -138,19 +216,47 @@ function handlePlateClick(x, y) {
     return;
   }
 
+  const foundCount = state.scene.differences.filter((d) => d.found).length;
+  if (foundCount >= 3 && !state.accusedForger) {
+    for (const btn of ACCUSE_BTNS) {
+      if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
+        state.accusedForger = btn.id;
+        state.accusedCorrect = btn.id === state.scene.primaryForger;
+        if (state.accusedCorrect) {
+          state.score += 500;
+          showToast(`Correct! ${FORGERS[btn.id].name} unmasked (+500)`);
+        } else {
+          showToast(`Not ${FORGERS[btn.id].short} — true agent is ${FORGERS[state.scene.primaryForger].name}!`);
+        }
+        sound.playAccuse(state.accusedCorrect);
+        syncHud();
+        return;
+      }
+    }
+  }
+
   const rect = hitPlate(x, y);
   if (!rect) return;
+  const isRight = rect === RIGHT_RECT;
 
   let matched = null;
-  let bestDist = Infinity;
-  for (const diff of state.scene.differences) {
-    if (diff.found || diff.cleaned) continue;
-    const proj = stage.projectDiffToPlate(diff, rect, state.turntableYaw);
-    if (!proj) continue;
-    const dist = Math.hypot(x - proj.x, y - proj.y);
-    if (dist <= 34 && dist < bestDist) {
-      bestDist = dist;
-      matched = diff;
+  const hitDiffId = stage.raycastDiffOnPlate(x, y, rect);
+  if (hitDiffId) {
+    const cand = state.scene.differences.find((d) => d.id === hitDiffId && !d.found && !d.cleaned);
+    if (cand) matched = cand;
+  }
+
+  if (!matched) {
+    let bestDist = Infinity;
+    for (const diff of state.scene.differences) {
+      if (diff.found || diff.cleaned) continue;
+      const proj = stage.projectDiffToPlate(diff, rect, state.turntableYaw, isRight);
+      if (!proj) continue;
+      const dist = Math.hypot(x - proj.x, y - proj.y);
+      if (dist <= 30 && dist < bestDist) {
+        bestDist = dist;
+        matched = diff;
+      }
     }
   }
 
@@ -165,16 +271,16 @@ function handlePlateClick(x, y) {
     state.streak = Math.min(5, state.streak + 1);
     if (state.streak >= 2 && state.swabZ > -3.4) state.swabZ = Math.max(-3.4, state.swabZ - 1.1);
 
-    const rp = stage.projectDiffToPlate(matched, rect, state.turntableYaw);
+    const rp = stage.projectDiffToPlate(matched, rect, state.turntableYaw, isRight);
     state.callouts.push({
       x: rp?.x ?? x,
       y: rp?.y ?? y,
-      text: `+${pts}${state.streak >= 2 ? ' · SWAB REPELLED' : ''} · ${matched.label}`,
+      text: `+${pts}${state.streak >= 2 ? ' · RIFT REPELLED' : ''} · ${matched.label}`,
       age: 0,
     });
 
-    for (const r of [LEFT_RECT, RIGHT_RECT]) {
-      const p = stage.projectDiffToPlate(matched, r, state.turntableYaw);
+    for (const [r, rightFlag] of [[LEFT_RECT, false], [RIGHT_RECT, true]]) {
+      const p = stage.projectDiffToPlate(matched, r, state.turntableYaw, rightFlag);
       if (!p) continue;
       for (let k = 0; k < 14; k++) {
         const a = (k / 14) * Math.PI * 2;
@@ -185,23 +291,22 @@ function handlePlateClick(x, y) {
     sound.playFind(state.streak);
 
     if (state.scene.differences.every((d) => d.found || d.cleaned)) {
-      state.score += Math.round(state.timeLeft * 12) + 500;
-      state.phase = 'solved';
-      sound.playSolved();
+      completeCase(true);
+    } else {
+      syncHud();
     }
-    syncHud();
   } else {
     state.streak = 1;
     state.timeLeft = Math.max(0, state.timeLeft - 3);
     state.misses.push({ x, y, age: 0 });
     sound.playMiss();
-    if (state.timeLeft <= 0) state.phase = 'timeout';
-    syncHud();
+    if (state.timeLeft <= 0) completeCase(false);
+    else syncHud();
   }
 }
 
 function triggerHint() {
-  if (state.phase !== 'play') return;
+  if (state.phase !== 'play' || state.viewMode !== 'play') return;
   const unfound = state.scene.differences.filter((d) => !d.found && !d.cleaned);
   if (unfound.length === 0) return;
   state.hintTarget = unfound[0];
@@ -211,7 +316,7 @@ function triggerHint() {
 }
 
 function triggerUvLamp() {
-  if (state.phase !== 'play') return;
+  if (state.phase !== 'play' || state.viewMode !== 'play') return;
   const unfound = state.scene.differences.filter((d) => !d.found && !d.cleaned);
   if (unfound.length === 0) return;
   state.uvTarget = state.uvTarget ? null : unfound[unfound.length - 1];
@@ -231,6 +336,10 @@ function openCasesModal() {
 }
 
 function renderCasesModal() {
+  const prog = loadProgress();
+  const solvedCount = Object.keys(prog.solved).length;
+  if (ui.modalTitle) ui.modalTitle.textContent = `180 3D Dioramas · ${solvedCount}/180 Solved`;
+
   ui.actTabs.innerHTML = '';
   WORLDS.forEach((world, idx) => {
     const btn = document.createElement('button');
@@ -248,8 +357,10 @@ function renderCasesModal() {
   for (let idx = 0; idx < DIORAMAS_PER_WORLD; idx++) {
     const tile = document.createElement('button');
     const isCur = state.modalAct === state.actIndex && idx === state.caseIndex;
-    tile.className = `case-tile${isCur ? ' current' : ''}`;
-    tile.innerHTML = `<strong>Model ${state.modalAct * DIORAMAS_PER_WORLD + idx + 1}</strong><span>${world.title}</span><small>${world.diffCount} 3D slips</small>`;
+    const rec = prog.solved[`${state.modalAct}-${idx}`];
+    const starsStr = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '';
+    tile.className = `case-tile${isCur ? ' current' : ''}${rec ? ' solved' : ''}`;
+    tile.innerHTML = `<div class="case-tile-head"><strong>#${state.modalAct * DIORAMAS_PER_WORLD + idx + 1}</strong><span class="case-stars">${starsStr}</span></div><span>${dioramaTitle(state.modalAct, idx)}</span><small>${world.diffCount} 3D rifts${rec ? ` · Best ${rec.bestScore.toLocaleString()}` : ''}</small>`;
     tile.addEventListener('click', () => {
       loadCase(state.modalAct, idx);
       ui.casesModal.classList.add('hidden');
@@ -264,41 +375,95 @@ overlayCanvas.addEventListener('mousedown', (ev) => {
   state.lastDragX = ev.clientX;
   state.lastDragY = ev.clientY;
 });
+
 window.addEventListener('mousemove', (ev) => {
+  const pos = toCanvasCoords(ev.clientX, ev.clientY);
+  const rect = hitPlate(pos.x, pos.y);
+  state.hoverRel = rect ? { u: (pos.x - rect.x) / rect.w, v: (pos.y - rect.y) / rect.h } : null;
+
   if (!state.dragging) return;
   const dx = ev.clientX - state.lastDragX;
   const dy = ev.clientY - state.lastDragY;
   if (Math.abs(dx) > 3 || Math.abs(dy) > 3) state.dragMoved = true;
-  state.turntableYaw += dx * 0.01;
-  state.cameraPitch = Math.max(0.28, Math.min(1.05, state.cameraPitch + dy * 0.006));
+  state.targetYaw += dx * 0.011;
+  state.targetPitch = Math.max(0.28, Math.min(1.05, state.targetPitch + dy * 0.006));
   state.lastDragX = ev.clientX;
   state.lastDragY = ev.clientY;
 });
-overlayCanvas.addEventListener('wheel', (ev) => {
-  ev.preventDefault();
-  state.cameraZoom = Math.max(5.5, Math.min(11.5, state.cameraZoom + ev.deltaY * 0.005));
-}, { passive: false });
-window.addEventListener('mouseup', () => {
-  state.dragging = false;
-});
+
+overlayCanvas.addEventListener('mouseleave', () => { state.hoverRel = null; });
+window.addEventListener('mouseup', () => { state.dragging = false; });
+
 overlayCanvas.addEventListener('click', (ev) => {
   if (state.dragMoved) return;
-  const { x, y } = toCanvasCoords(ev);
+  const { x, y } = toCanvasCoords(ev.clientX, ev.clientY);
   handlePlateClick(x, y);
 });
 
-if (ui.btnRotL) ui.btnRotL.addEventListener('click', () => { state.turntableYaw -= 0.45; });
-if (ui.btnRotR) ui.btnRotR.addEventListener('click', () => { state.turntableYaw += 0.45; });
+overlayCanvas.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  state.targetZoom = Math.max(5.5, Math.min(11.5, state.targetZoom + ev.deltaY * 0.005));
+}, { passive: false });
+
+overlayCanvas.addEventListener('touchstart', (ev) => {
+  if (ev.touches.length === 1) {
+    state.dragging = true;
+    state.dragMoved = false;
+    state.lastDragX = ev.touches[0].clientX;
+    state.lastDragY = ev.touches[0].clientY;
+    state.pinchDist = null;
+  } else if (ev.touches.length === 2) {
+    state.dragging = false;
+    state.dragMoved = true;
+    state.pinchDist = Math.hypot(
+      ev.touches[0].clientX - ev.touches[1].clientX,
+      ev.touches[0].clientY - ev.touches[1].clientY,
+    );
+  }
+}, { passive: true });
+
+overlayCanvas.addEventListener('touchmove', (ev) => {
+  ev.preventDefault();
+  if (ev.touches.length === 1 && state.dragging) {
+    const dx = ev.touches[0].clientX - state.lastDragX;
+    const dy = ev.touches[0].clientY - state.lastDragY;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) state.dragMoved = true;
+    state.targetYaw += dx * 0.012;
+    state.targetPitch = Math.max(0.28, Math.min(1.05, state.targetPitch + dy * 0.007));
+    state.lastDragX = ev.touches[0].clientX;
+    state.lastDragY = ev.touches[0].clientY;
+  } else if (ev.touches.length === 2 && state.pinchDist) {
+    const nd = Math.hypot(
+      ev.touches[0].clientX - ev.touches[1].clientX,
+      ev.touches[0].clientY - ev.touches[1].clientY,
+    );
+    state.targetZoom = Math.max(5.5, Math.min(11.5, state.targetZoom + (state.pinchDist - nd) * 0.02));
+    state.pinchDist = nd;
+  }
+}, { passive: false });
+
+overlayCanvas.addEventListener('touchend', (ev) => {
+  if (!state.dragMoved && ev.changedTouches.length === 1) {
+    const { x, y } = toCanvasCoords(ev.changedTouches[0].clientX, ev.changedTouches[0].clientY);
+    handlePlateClick(x, y);
+  }
+  state.dragging = false;
+  state.pinchDist = null;
+});
+
+if (ui.btnRotL) ui.btnRotL.addEventListener('click', () => { state.targetYaw -= 0.55; sound.playClick(); });
+if (ui.btnRotR) ui.btnRotR.addEventListener('click', () => { state.targetYaw += 0.55; sound.playClick(); });
 if (ui.btnSky) ui.btnSky.addEventListener('click', () => {
   const order = [null, 'daylight', 'sunset', 'night'];
   state.skyPreset = order[(order.indexOf(state.skyPreset) + 1) % order.length];
+  sound.playClick();
 });
-if (ui.btnXray) ui.btnXray.addEventListener('click', () => { state.xrayActive = !state.xrayActive; syncHud(); });
+if (ui.btnXray) ui.btnXray.addEventListener('click', () => { state.xrayActive = !state.xrayActive; sound.playClick(); syncHud(); });
 if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
 ui.btnHint.addEventListener('click', triggerHint);
 ui.btnCases.addEventListener('click', openCasesModal);
-if (ui.btnGallery) ui.btnGallery.addEventListener('click', () => { state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery'; });
-if (ui.btnCodex) ui.btnCodex.addEventListener('click', () => { state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex'; });
+if (ui.btnGallery) ui.btnGallery.addEventListener('click', () => setViewMode(state.viewMode === 'gallery' ? 'play' : 'gallery'));
+if (ui.btnCodex) ui.btnCodex.addEventListener('click', () => setViewMode(state.viewMode === 'codex' ? 'play' : 'codex'));
 ui.btnCloseCases.addEventListener('click', () => ui.casesModal.classList.add('hidden'));
 ui.btnAudio.addEventListener('click', () => {
   const muted = sound.toggleMute();
@@ -306,19 +471,20 @@ ui.btnAudio.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape') state.viewMode = 'play';
+  if (ev.key === 'Escape') { ui.casesModal.classList.add('hidden'); setViewMode('play'); }
   else if (ev.key === '1') state.skyPreset = 'daylight';
   else if (ev.key === '2') state.skyPreset = 'sunset';
   else if (ev.key === '3') state.skyPreset = 'night';
-  else if (ev.key === 'q' || ev.key === 'Q') state.turntableYaw -= 0.35;
-  else if (ev.key === 'e' || ev.key === 'E') state.turntableYaw += 0.35;
-  else if (ev.key === 'w' || ev.key === 'W') state.cameraPitch = Math.min(1.05, state.cameraPitch + 0.08);
-  else if (ev.key === 's' || ev.key === 'S') state.cameraPitch = Math.max(0.28, state.cameraPitch - 0.08);
-  else if (ev.key === '=' || ev.key === '+') state.cameraZoom = Math.max(5.5, state.cameraZoom - 0.5);
-  else if (ev.key === '-' || ev.key === '_') state.cameraZoom = Math.min(11.5, state.cameraZoom + 0.5);
-  else if (ev.key === 'g' || ev.key === 'G') state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery';
-  else if (ev.key === 'c' || ev.key === 'C') state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex';
-  else if (ev.key === 'x' || ev.key === 'X') { state.xrayActive = !state.xrayActive; syncHud(); }
+  else if (ev.key === '0') state.skyPreset = null;
+  else if (ev.key === 'q' || ev.key === 'Q') { state.targetYaw -= 0.45; sound.playClick(); }
+  else if (ev.key === 'e' || ev.key === 'E') { state.targetYaw += 0.45; sound.playClick(); }
+  else if (ev.key === 'w' || ev.key === 'W') state.targetPitch = Math.min(1.05, state.targetPitch + 0.08);
+  else if (ev.key === 's' || ev.key === 'S') state.targetPitch = Math.max(0.28, state.targetPitch - 0.08);
+  else if (ev.key === '=' || ev.key === '+') state.targetZoom = Math.max(5.5, state.targetZoom - 0.5);
+  else if (ev.key === '-' || ev.key === '_') state.targetZoom = Math.min(11.5, state.targetZoom + 0.5);
+  else if (ev.key === 'g' || ev.key === 'G') setViewMode(state.viewMode === 'gallery' ? 'play' : 'gallery');
+  else if (ev.key === 'c' || ev.key === 'C') setViewMode(state.viewMode === 'codex' ? 'play' : 'codex');
+  else if (ev.key === 'x' || ev.key === 'X') { state.xrayActive = !state.xrayActive; sound.playClick(); syncHud(); }
   else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
   else if (ev.key === 'h' || ev.key === 'H') triggerHint();
   else if (ev.key === 'm' || ev.key === 'M') {
@@ -340,8 +506,8 @@ function applyShotQuery() {
   if (!shot) return;
 
   if (shot === 'gallery' || shot === 'codex') {
-    state.viewMode = shot;
     state.frozen = true;
+    setViewMode(shot);
     syncHud();
     return;
   }
@@ -365,7 +531,7 @@ function applyShotQuery() {
     state.swabZ = -0.35;
     state.uvTarget = diffs[Math.min(foundN + 1, diffs.length - 1)];
     if (shot === 'backside') {
-      state.turntableYaw = 3.25;
+      state.turntableYaw = state.targetYaw = 3.25;
       state.skyPreset = 'sunset';
     }
   }
@@ -377,6 +543,13 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
+  if (!state.frozen) {
+    const damp = 1 - Math.exp(-11 * dt);
+    state.turntableYaw += (state.targetYaw - state.turntableYaw) * damp;
+    state.cameraPitch += (state.targetPitch - state.cameraPitch) * damp;
+    state.cameraZoom += (state.targetZoom - state.cameraZoom) * damp;
+  }
+
   if (!state.frozen && state.viewMode === 'play' && state.phase === 'play' && ui.casesModal.classList.contains('hidden')) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     state.swabTimer -= dt;
@@ -387,7 +560,8 @@ function loop(now) {
           const rz = d.z * Math.cos(state.turntableYaw) - d.x * Math.sin(state.turntableYaw);
           if (rz <= state.swabZ - 0.15) {
             d.cleaned = true;
-            const rp = stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw);
+            sound.playWipe();
+            const rp = stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw, true);
             if (rp) state.callouts.push({ x: rp.x, y: rp.y, text: `WIPED · ${d.label}`, age: 0 });
             syncHud();
           }
@@ -399,7 +573,8 @@ function loop(now) {
       }
     }
     if (state.timeLeft <= 0 || state.scene.differences.every((d) => d.found || d.cleaned)) {
-      state.phase = state.scene.differences.some((d) => d.found) && state.timeLeft > 0 ? 'solved' : 'timeout';
+      const won = state.scene.differences.some((d) => d.found) && state.timeLeft > 0;
+      completeCase(won);
     }
   }
 
@@ -416,9 +591,9 @@ function loop(now) {
   }
   state.particles = state.particles.filter((p) => p.age < p.life);
 
-  stage.render(state, state.frozen ? 1.2 : now / 1000);
-  if (state.viewMode === 'gallery') render3dGallery(stage);
-  else if (state.viewMode === 'codex') render3dCodex(stage);
+  if (state.viewMode === 'play') {
+    stage.render(state, state.frozen ? 1.2 : now / 1000);
+  }
 
   if (!state.frozen) requestAnimationFrame(loop);
 }

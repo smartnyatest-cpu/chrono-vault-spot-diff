@@ -5,24 +5,52 @@
  */
 
 import { mulberry32, pick, randInt, randRange, shuffle } from '../core/rng.js';
-import { dioramaTitle, forgerForCategory, FORGERY_KINDS, WORLDS } from '../core/differences.js';
+import { dioramaTitle, FORGERS, forgerForCategory, FORGERY_KINDS, WORLDS } from '../core/differences.js';
 
-const PROP_TEMPLATES = [
-  { kind: 'tower', label: 'Clocktower', log: 'the clocktower spire shifted' },
-  { kind: 'house', label: 'Townhouse', log: 'the townhouse facade changed' },
-  { kind: 'lighthouse', label: 'Lighthouse', log: 'the lighthouse beacon changed' },
-  { kind: 'windmill', label: 'Windmill', log: 'the windmill sails turned' },
-  { kind: 'tree', label: 'Pine Tree', log: 'the pine tree altered' },
-  { kind: 'boat', label: 'Harbor Boat', log: 'the harbor boat shifted' },
-  { kind: 'lantern', label: 'Streetlamp', log: 'the streetlamp went dark' },
-  { kind: 'crates', label: 'Cargo Stack', log: 'the cargo crates changed count' },
-  { kind: 'arch', label: 'Stone Arch', log: 'the stone archway shifted' },
-  { kind: 'dome', label: 'Brass Dome', log: 'the brass dome rotated' },
-  { kind: 'chalet', label: 'Gable Chalet', log: 'the chalet roof changed' },
-  { kind: 'balloon', label: 'Airship', log: 'the moored airship shifted' },
-  { kind: 'mushroom', label: 'Toadstool', log: 'the giant toadstool altered' },
-  { kind: 'well', label: 'Courtyard Well', log: 'the stone well changed' },
+const PROP_TEMPLATES = {
+  tower:      { label: 'Clocktower',      log: 'the clocktower spire shifted' },
+  house:      { label: 'Townhouse',       log: 'the townhouse facade changed' },
+  lighthouse: { label: 'Lighthouse',      log: 'the lighthouse beacon changed' },
+  windmill:   { label: 'Windmill',        log: 'the windmill sails altered' },
+  tree:       { label: 'Pine Tree',       log: 'the pine tree altered' },
+  boat:       { label: 'Harbor Boat',     log: 'the harbor boat shifted' },
+  lantern:    { label: 'Streetlamp',      log: 'the streetlamp altered' },
+  crates:     { label: 'Cargo Stack',     log: 'the cargo crates changed' },
+  arch:       { label: 'Stone Arch',      log: 'the stone archway shifted' },
+  dome:       { label: 'Brass Dome',      log: 'the brass dome altered' },
+  chalet:     { label: 'Gable Chalet',    log: 'the chalet roof changed' },
+  balloon:    { label: 'Airship',         log: 'the moored airship shifted' },
+  mushroom:   { label: 'Toadstool',       log: 'the giant toadstool altered' },
+  well:       { label: 'Courtyard Well',  log: 'the stone well changed' },
+  stall:      { label: 'Market Stall',    log: 'the market stall awning changed' },
+  villager:   { label: 'Townsfolk',       log: 'the villager figure shifted' },
+  fence:      { label: 'Timber Fence',    log: 'the timber fence changed' },
+  bench:      { label: 'Park Bench',      log: 'the park bench altered' },
+  pagoda:     { label: 'Pagoda Tower',    log: 'the pagoda tiers changed' },
+  coral:      { label: 'Coral Spire',     log: 'the coral reef cluster altered' },
+  cauldron:   { label: 'Alchemist Pot',   log: 'the glowing cauldron changed' },
+  ferris:     { label: 'Ferris Wheel',    log: 'the carnival wheel altered' },
+  pyramid:    { label: 'Sun Pyramid',     log: 'the desert pyramid changed' },
+  palm:       { label: 'Oasis Palm',      log: 'the palm tree canopy changed' },
+  crystal:    { label: 'Lunar Crystal',   log: 'the crystal cluster altered' },
+};
+
+const UNIVERSAL_KINDS = [
+  'extra', 'color', 'size', 'moved', 'rotated', 'tilted',
+  'pattern', 'shape', 'swapped', 'doubled', 'stretch',
+  'toppled', 'lifted', 'faded', 'greyed', 'blank',
 ];
+const HAS_TOP = new Set(['villager', 'stall', 'pagoda', 'pyramid', 'cauldron', 'tower', 'lighthouse', 'house', 'chalet', 'windmill', 'dome', 'balloon', 'boat', 'crates', 'lantern', 'arch', 'well', 'palm', 'tree', 'mushroom', 'ferris', 'coral', 'crystal', 'fence', 'bench']);
+const HAS_GLOW = new Set(['pyramid', 'ferris', 'cauldron', 'tower', 'lighthouse', 'house', 'chalet', 'crystal', 'crates', 'lantern', 'arch', 'well']);
+const HAS_COUNT = new Set(['fence', 'bench', 'coral', 'house', 'chalet', 'crates', 'lantern', 'arch', 'well']);
+
+function getValidKindsForProp(propKind) {
+  const list = UNIVERSAL_KINDS.slice();
+  if (HAS_TOP.has(propKind)) list.push('missing');
+  if (HAS_GLOW.has(propKind)) list.push('light', 'phase');
+  if (HAS_COUNT.has(propKind)) list.push('count');
+  return list;
+}
 
 const PALETTES = [
   ['#e07a5f', '#2ec4b6'],
@@ -77,24 +105,38 @@ export function generate3dCase(worldIdx, modelIdx) {
 
   const props = [];
   const differences = [];
+  const usedCategories = new Set();
 
   for (let i = 0; i < propCount; i++) {
     const slot = slots[i];
     const kind = worldKinds[i % worldKinds.length];
-    const tpl = PROP_TEMPLATES.find((t) => t.kind === kind) || PROP_TEMPLATES[0];
+    const tpl = PROP_TEMPLATES[kind] || PROP_TEMPLATES.tower;
     const pair = pick(rng, PALETTES);
     const yaw = randRange(rng, -Math.PI, Math.PI);
     const scale = randRange(rng, 0.85, 1.15);
+    const px = slot.x + randRange(rng, -0.1, 0.1);
+    const pz = slot.z + randRange(rng, -0.1, 0.1);
 
     let diff = null;
     if (i < diffCount) {
-      const category = FORGERY_KINDS[(i + worldIdx + modelIdx) % FORGERY_KINDS.length];
+      const validKinds = getValidKindsForProp(kind);
+      const forgerCats = FORGERS[primaryForger].categories.filter((c) => validKinds.includes(c));
+      let category;
+      if (i < Math.ceil(diffCount * 0.55) && forgerCats.length > 0) {
+        const fresh = forgerCats.filter((c) => !usedCategories.has(c));
+        category = pick(rng, fresh.length > 0 ? fresh : forgerCats);
+      } else {
+        const preferred = FORGERY_KINDS[(i + worldIdx + modelIdx) % FORGERY_KINDS.length];
+        category = validKinds.includes(preferred) ? preferred : validKinds[(i + modelIdx) % validKinds.length];
+      }
+      usedCategories.add(category);
+
       diff = {
         id: `d3-${worldIdx}-${modelIdx}-${i}`,
         num: i + 1,
-        x: slot.x,
-        y: 0.75,
-        z: slot.z,
+        x: px,
+        y: 0.72,
+        z: pz,
         zone: slot.zone,
         radius: 0.85,
         category,
@@ -111,16 +153,27 @@ export function generate3dCase(worldIdx, modelIdx) {
     props.push({
       id: `p-${i}`,
       kind,
-      x: slot.x + randRange(rng, -0.12, 0.12),
+      x: px,
       y: 0,
-      z: slot.z + randRange(rng, -0.12, 0.12),
+      z: pz,
       yaw,
       scale,
       colorA: pair[0],
       colorB: pair[1],
-      count: randInt(rng, 2, 4),
+      count: randInt(rng, 2, 3),
       diff,
     });
+  }
+
+  const trueCounts = { phantom: 0, tinker: 0, mimic: 0, eclipse: 0 };
+  for (const d of differences) trueCounts[d.forger]++;
+  let trueForger = primaryForger;
+  let maxC = -1;
+  for (const k of Object.keys(trueCounts)) {
+    if (trueCounts[k] > maxC) {
+      maxC = trueCounts[k];
+      trueForger = k;
+    }
   }
 
   return {
@@ -129,7 +182,7 @@ export function generate3dCase(worldIdx, modelIdx) {
     act: world,
     title: dioramaTitle(worldIdx, modelIdx),
     seed,
-    primaryForger,
+    primaryForger: trueForger,
     timeLimit: world.timeLimit,
     groundColor: getWorldGroundColor(world.id),
     props,

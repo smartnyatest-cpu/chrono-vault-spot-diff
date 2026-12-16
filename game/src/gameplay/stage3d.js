@@ -6,10 +6,27 @@
 
 import * as THREE from 'three';
 import { FORGERS, tallyForgerEvidence } from '../core/differences.js';
-import { buildDioramaGroup } from '../world/dioramaBuilder.js';
+import { buildDioramaGroup, disposeGroup } from '../world/dioramaBuilder.js';
 
 export const LEFT_RECT = { x: 46, y: 42, w: 560, h: 490 };
 export const RIGHT_RECT = { x: 674, y: 42, w: 560, h: 490 };
+
+export const ACCUSE_BTNS = ['phantom', 'tinker', 'mimic', 'eclipse'].map((id, i) => ({
+  id,
+  x: 808 + (i % 2) * 206,
+  y: 598 + Math.floor(i / 2) * 30,
+  w: 198,
+  h: 24,
+}));
+
+const XRAY_MAT = new THREE.MeshStandardMaterial({
+  color: 0x93c5fd,
+  transparent: true,
+  opacity: 0.28,
+  roughness: 0.3,
+  metalness: 0.1,
+  depthWrite: false,
+});
 
 export const SKY_PRESETS = {
   daylight: { label: 'Day', sky: 0x3b82f6, hemiSky: 0xe0f2fe, hemiGnd: 0x475569, sunColor: 0xfffbeb, sunInt: 1.45, fog: 0x3b82f6 },
@@ -22,11 +39,15 @@ export class Stage3D {
     this.webglCanvas = webglCanvas;
     this.overlayCanvas = overlayCanvas;
     this.ctx = overlayCanvas.getContext('2d');
+    this.raycaster = new THREE.Raycaster();
+    this.lastXrayApplied = false;
 
     this.renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setSize(1280, 680, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.setScissorTest(true);
 
     this.camera = new THREE.PerspectiveCamera(38, 560 / 490, 0.1, 60);
@@ -69,17 +90,26 @@ export class Stage3D {
   }
 
   loadDiorama(sceneData) {
-    if (this.leftGroup) this.leftScene.remove(this.leftGroup);
-    if (this.rightGroup) this.rightScene.remove(this.rightGroup);
+    if (this.leftGroup) {
+      this.leftScene.remove(this.leftGroup);
+      disposeGroup(this.leftGroup);
+    }
+    if (this.rightGroup) {
+      this.rightScene.remove(this.rightGroup);
+      disposeGroup(this.rightGroup);
+    }
     this.leftGroup = buildDioramaGroup(sceneData, false);
     this.rightGroup = buildDioramaGroup(sceneData, true);
     this.leftScene.add(this.leftGroup);
     this.rightScene.add(this.rightGroup);
+    this.lastXrayApplied = false;
   }
 
-  projectDiffToPlate(diff, rect, yaw) {
+  projectDiffToPlate(diff, rect, yaw, isRight = false) {
     if (!this.leftGroup) return null;
-    const v = new THREE.Vector3(diff.x, diff.y, diff.z);
+    const ox = isRight && diff.category === 'moved' ? 0.44 : 0;
+    const oy = isRight && diff.category === 'lifted' ? 0.44 : 0;
+    const v = new THREE.Vector3(diff.x + ox, diff.y + oy, diff.z);
     v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     v.project(this.camera);
     return {
@@ -87,6 +117,47 @@ export class Stage3D {
       y: rect.y + (-v.y * 0.5 + 0.5) * rect.h,
       depth: v.z,
     };
+  }
+
+  raycastDiffOnPlate(x, y, rect) {
+    const isRight = rect === RIGHT_RECT;
+    const group = isRight ? this.rightGroup : this.leftGroup;
+    if (!group) return null;
+    group.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
+
+    const ndcX = ((x - rect.x) / rect.w) * 2 - 1;
+    const ndcY = -((y - rect.y) / rect.h) * 2 + 1;
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    const hits = this.raycaster.intersectObjects(group.children, true);
+
+    for (const hit of hits) {
+      let cur = hit.object;
+      while (cur && cur !== group) {
+        if (cur.userData && cur.userData.diffId) {
+          return cur.userData.diffId;
+        }
+        cur = cur.parent;
+      }
+    }
+    return null;
+  }
+
+  applyXray(active) {
+    if (active === this.lastXrayApplied) return;
+    this.lastXrayApplied = active;
+    for (const grp of [this.leftGroup, this.rightGroup]) {
+      if (!grp) continue;
+      grp.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (active) {
+          if (!obj.userData._origMat) obj.userData._origMat = obj.material;
+          obj.material = XRAY_MAT;
+        } else if (obj.userData._origMat) {
+          obj.material = obj.userData._origMat;
+        }
+      });
+    }
   }
 
   render(state, nowSec) {
@@ -121,18 +192,11 @@ export class Stage3D {
     this.leftGroup.rotation.y = state.turntableYaw;
     this.rightGroup.rotation.y = state.turntableYaw;
 
-    // Animate 3D windmill sails, floating clouds, weather particles, and clean Ghost X-Ray
+    this.applyXray(state.xrayActive);
+
+    // Animate 3D windmill sails, floating clouds, weather particles, and Chrono-Astrolabe
     for (const grp of [this.leftGroup, this.rightGroup]) {
       grp.traverse((obj) => {
-        if (obj.isMesh && obj.material) {
-          if (state.xrayActive) {
-            obj.material.transparent = true;
-            obj.material.opacity = 0.34;
-          } else if (obj.material.opacity === 0.34) {
-            obj.material.opacity = 1;
-            obj.material.transparent = false;
-          }
-        }
         if (obj.name === 'windmillHub') {
           obj.rotation.z = nowSec * 1.1;
         } else if (obj.name === 'chronoAstrolabe') {
@@ -156,6 +220,12 @@ export class Stage3D {
         sc.userData.sun.color.setHex(preset.sunColor);
         sc.userData.sun.intensity = preset.sunInt;
         sc.fog.color.setHex(preset.fog);
+      } else if (!preset && sc.userData.hemi) {
+        sc.userData.hemi.color.setHex(0xfff5e0);
+        sc.userData.hemi.groundColor.setHex(0x1e293b);
+        sc.userData.sun.color.setHex(0xfff3d6);
+        sc.userData.sun.intensity = 1.35;
+        sc.fog.color.set(state.scene.act.sky[0]);
       }
     }
     const skyColor = preset ? new THREE.Color(preset.sky) : new THREE.Color(state.scene.act.sky[0]);
@@ -185,15 +255,15 @@ export class Stage3D {
     this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
 
     if (state.uvTarget && !state.uvTarget.found) {
-      const lp = this.projectDiffToPlate(state.uvTarget, LEFT_RECT, state.turntableYaw);
-      const rp = this.projectDiffToPlate(state.uvTarget, RIGHT_RECT, state.turntableYaw);
+      const lp = this.projectDiffToPlate(state.uvTarget, LEFT_RECT, state.turntableYaw, false);
+      const rp = this.projectDiffToPlate(state.uvTarget, RIGHT_RECT, state.turntableYaw, true);
       if (lp) this.drawUvReveal(ctx, lp.x, lp.y, nowSec);
       if (rp) this.drawUvReveal(ctx, rp.x, rp.y, nowSec);
     }
 
     for (const diff of state.scene.differences) {
-      const lp = this.projectDiffToPlate(diff, LEFT_RECT, state.turntableYaw);
-      const rp = this.projectDiffToPlate(diff, RIGHT_RECT, state.turntableYaw);
+      const lp = this.projectDiffToPlate(diff, LEFT_RECT, state.turntableYaw, false);
+      const rp = this.projectDiffToPlate(diff, RIGHT_RECT, state.turntableYaw, true);
       if (diff.found) {
         if (lp) this.drawFoundMarker(ctx, lp.x, lp.y, diff.num, nowSec - diff.foundAt);
         if (rp) this.drawFoundMarker(ctx, rp.x, rp.y, diff.num, nowSec - diff.foundAt);
@@ -204,10 +274,15 @@ export class Stage3D {
 
     if (state.hintTarget && !state.hintTarget.found) {
       const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.5);
-      const lp = this.projectDiffToPlate(state.hintTarget, LEFT_RECT, state.turntableYaw);
-      const rp = this.projectDiffToPlate(state.hintTarget, RIGHT_RECT, state.turntableYaw);
+      const lp = this.projectDiffToPlate(state.hintTarget, LEFT_RECT, state.turntableYaw, false);
+      const rp = this.projectDiffToPlate(state.hintTarget, RIGHT_RECT, state.turntableYaw, true);
       if (lp) this.drawHintReticle(ctx, lp.x, lp.y, pulse, nowSec);
       if (rp) this.drawHintReticle(ctx, rp.x, rp.y, pulse, nowSec);
+    }
+
+    if (state.hoverRel && state.phase === 'play') {
+      this.drawTwinCursor(ctx, LEFT_RECT.x + state.hoverRel.u * LEFT_RECT.w, LEFT_RECT.y + state.hoverRel.v * LEFT_RECT.h);
+      this.drawTwinCursor(ctx, RIGHT_RECT.x + state.hoverRel.u * RIGHT_RECT.w, RIGHT_RECT.y + state.hoverRel.v * RIGHT_RECT.h);
     }
 
     for (const m of state.misses) this.drawMissRipple(ctx, m.x, m.y, m.age);
@@ -228,6 +303,26 @@ export class Stage3D {
     if (state.phase === 'solved' || state.phase === 'timeout') {
       this.drawEndOverlay(ctx, state);
     }
+  }
+
+  drawTwinCursor(ctx, x, y) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(x, y, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 16, y);
+    ctx.lineTo(x - 6, y);
+    ctx.moveTo(x + 6, y);
+    ctx.lineTo(x + 16, y);
+    ctx.moveTo(x, y - 16);
+    ctx.lineTo(x, y - 6);
+    ctx.moveTo(x, y + 6);
+    ctx.lineTo(x, y + 16);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawFrame(ctx, rect, label, trim) {
@@ -459,8 +554,8 @@ export class Stage3D {
     ctx.fill();
     ctx.stroke();
 
-    const foundLogs = state.scene.differences
-      .filter((d) => d.found)
+    const foundList = state.scene.differences.filter((d) => d.found);
+    const foundLogs = foundList
       .slice(-3)
       .map((d) => `(${d.num}) ${d.logText}`)
       .join('   ·   ');
@@ -470,7 +565,7 @@ export class Stage3D {
     ctx.fillText('TEMPORAL LOG', 66, y + 22);
     ctx.font = 'italic 12px Georgia, serif';
     ctx.fillStyle = foundLogs ? '#f4ead2' : '#a69982';
-    ctx.fillText(foundLogs || 'Rotate turntables (Q / E or drag) to spot slips hidden round the back', 168, y + 22);
+    ctx.fillText(foundLogs || 'Drag or press Q/E to rotate 360° · Scroll/pinch to zoom · Find 3+ rifts to accuse agent', 168, y + 22);
 
     const diffs = state.scene.differences;
     const cardW = 54;
@@ -496,19 +591,48 @@ export class Stage3D {
       ctx.fillText(d.cleaned ? 'LOST' : d.found ? d.category.toUpperCase() : 'RIFT', cx + cardW / 2, cy + 50);
     });
 
-    const { counts, suspect } = tallyForgerEvidence(diffs);
-    const sus = suspect ? FORGERS[suspect] : null;
-    const dx = 820;
+    const { counts } = tallyForgerEvidence(diffs);
+    const canAccuse = foundList.length >= 3 && !state.accusedForger;
     ctx.textAlign = 'left';
     ctx.font = '600 10px system-ui, sans-serif';
     ctx.fillStyle = '#2dd4bf';
-    ctx.fillText('CHRONO-AGENT DEDUCTION', dx, y + 48);
-    ctx.font = 'bold 14px Georgia, serif';
-    ctx.fillStyle = sus ? sus.accent : '#f4ead2';
-    ctx.fillText(sus ? `${sus.name} (${counts[suspect]} rifts)` : 'Seal rifts to identify agent', dx, y + 68);
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.fillStyle = '#a69982';
-    ctx.fillText(sus ? sus.specialty : '180 3D dioramas · 1,620+ differences · 20 kinds', dx, y + 88);
+    const hdr = state.accusedForger
+      ? (state.accusedCorrect ? 'DEDUCTION VERIFIED (+500 BONUS)' : `WRONG AGENT · TRUE: ${FORGERS[state.scene.primaryForger].short.toUpperCase()}`)
+      : canAccuse
+        ? 'ACCUSE CHRONO-AGENT (+500 BONUS)'
+        : `CHRONO-AGENT DEDUCTION (${foundList.length}/3 CLUES)`;
+    ctx.fillText(hdr, 808, y + 40);
+
+    for (const btn of ACCUSE_BTNS) {
+      const f = FORGERS[btn.id];
+      const isPicked = state.accusedForger === btn.id;
+      const isTrue = state.accusedForger && state.scene.primaryForger === btn.id;
+      ctx.fillStyle = isPicked
+        ? (state.accusedCorrect ? 'rgba(16, 185, 129, 0.25)' : 'rgba(225, 29, 72, 0.25)')
+        : isTrue
+          ? 'rgba(16, 185, 129, 0.16)'
+          : canAccuse
+            ? 'rgba(212, 168, 83, 0.12)'
+            : 'rgba(255, 255, 255, 0.03)';
+      ctx.strokeStyle = isPicked
+        ? (state.accusedCorrect ? '#34d399' : '#fb7185')
+        : isTrue
+          ? '#34d399'
+          : canAccuse
+            ? f.accent
+            : 'rgba(212, 168, 83, 0.2)';
+      ctx.lineWidth = isPicked || canAccuse ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.fillStyle = canAccuse || isPicked || isTrue ? f.accent : '#857761';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${f.short} (${counts[btn.id]} clues)`, btn.x + 8, btn.y + btn.h / 2 + 0.5);
+    }
     ctx.restore();
   }
 
@@ -517,9 +641,9 @@ export class Stage3D {
     ctx.fillStyle = 'rgba(10, 8, 6, 0.78)';
     ctx.fillRect(0, 0, 1280, 680);
     const cw = 520;
-    const ch = 280;
+    const ch = 290;
     const cx = (1280 - cw) / 2;
-    const cy = (680 - ch) / 2 - 20;
+    const cy = (680 - ch) / 2 - 16;
 
     ctx.fillStyle = '#1c1711';
     ctx.strokeStyle = '#d4a853';
@@ -534,28 +658,39 @@ export class Stage3D {
     ctx.textAlign = 'center';
     ctx.font = '600 12px system-ui, sans-serif';
     ctx.fillStyle = won ? '#34d399' : '#fb7185';
-    ctx.fillText(won ? '3D DIORAMA VERIFIED · FORGER UNMASKED' : 'CANDLE BURNED OUT · CASE SEALED', 640, cy + 42);
+    ctx.fillText(won ? '3D DIORAMA VERIFIED · FORGER UNMASKED' : 'CANDLE BURNED OUT · CASE SEALED', 640, cy + 40);
 
-    ctx.font = 'bold 26px Georgia, serif';
+    ctx.font = 'bold 25px Georgia, serif';
     ctx.fillStyle = '#f4ead2';
-    ctx.fillText(state.scene.title, 640, cy + 78);
+    ctx.fillText(state.scene.title, 640, cy + 76);
 
     ctx.font = '15px system-ui, sans-serif';
     ctx.fillStyle = forger.accent;
-    ctx.fillText(`Master Forger: ${forger.name}`, 640, cy + 114);
+    ctx.fillText(`Master Forger: ${forger.name}`, 640, cy + 110);
 
     ctx.fillStyle = '#d6cbb5';
     ctx.font = '14px system-ui, sans-serif';
     const foundCount = state.scene.differences.filter((d) => d.found).length;
-    ctx.fillText(`Slips Found: ${foundCount}/${state.scene.differences.length}  ·  Score: ${state.score.toLocaleString()}`, 640, cy + 148);
+    const stars = won ? (foundCount === state.scene.differences.length ? '★★★' : foundCount >= state.scene.differences.length - 1 ? '★★☆' : '★☆☆') : '☆☆☆';
+    ctx.fillText(`Slips Found: ${foundCount}/${state.scene.differences.length}  ·  Score: ${state.score.toLocaleString()}  ·  ${stars}`, 640, cy + 144);
+
+    if (state.accusedForger) {
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.fillStyle = state.accusedCorrect ? '#34d399' : '#fda4af';
+      ctx.fillText(
+        state.accusedCorrect ? 'Chrono-Agent Deduction: Correct (+500 Bonus)' : `Deduction Missed (You accused ${FORGERS[state.accusedForger].short})`,
+        640,
+        cy + 172,
+      );
+    }
 
     ctx.fillStyle = '#d4a853';
     ctx.beginPath();
-    ctx.roundRect(640 - 115, cy + 190, 230, 44, 8);
+    ctx.roundRect(640 - 120, cy + 204, 240, 44, 8);
     ctx.fill();
     ctx.fillStyle = '#18120a';
     ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.fillText(won ? 'Next Diorama (Space)' : 'Retry Diorama (Space)', 640, cy + 217);
+    ctx.fillText(won ? 'Next Diorama (Space)' : 'Retry Diorama (Space)', 640, cy + 231);
     ctx.restore();
   }
 }

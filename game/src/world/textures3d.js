@@ -72,6 +72,17 @@ export function getProceduralTexture(kind, baseHex = '#888888') {
         if (((x + y) / 32) % 2 === 0) ctx.fillRect(x, y, 32, 32);
       }
     }
+  } else if (kind === 'stripe') {
+    ctx.fillStyle = '#fef3c7';
+    for (let i = -128; i < 256; i += 28) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 12, 0);
+      ctx.lineTo(i - 52, 128);
+      ctx.lineTo(i - 64, 128);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);

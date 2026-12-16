@@ -13,6 +13,7 @@ export const FORGERS = {
   phantom: {
     id: 'phantom',
     name: 'Vespera the Phantom',
+    short: 'Vespera',
     specialty: 'Missing · Extra · Faded · Blank · Lifted',
     accent: '#38bdf8',
     categories: ['missing', 'extra', 'faded', 'blank', 'lifted'],
@@ -20,6 +21,7 @@ export const FORGERS = {
   tinker: {
     id: 'tinker',
     name: 'Corvus the Tinker',
+    short: 'Corvus',
     specialty: 'Rotated · Tilted · Count · Doubled · Toppled',
     accent: '#f59e0b',
     categories: ['rotated', 'tilted', 'count', 'doubled', 'toppled'],
@@ -27,6 +29,7 @@ export const FORGERS = {
   mimic: {
     id: 'mimic',
     name: 'Aurelia the Mimic',
+    short: 'Aurelia',
     specialty: 'Color · Shape · Pattern · Greyed · Swapped',
     accent: '#c084fc',
     categories: ['color', 'shape', 'pattern', 'greyed', 'swapped'],
@@ -34,6 +37,7 @@ export const FORGERS = {
   eclipse: {
     id: 'eclipse',
     name: 'Noctis the Watchman',
+    short: 'Noctis',
     specialty: 'Phase · Light · Size · Moved · Stretch',
     accent: '#34d399',
     categories: ['phase', 'light', 'size', 'moved', 'stretch'],

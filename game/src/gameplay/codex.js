@@ -4,24 +4,41 @@
  */
 
 import * as THREE from 'three';
-import { FORGERY_KINDS, WORLDS } from '../core/differences.js';
-import { buildDioramaGroup } from '../world/dioramaBuilder.js';
+import { FORGERS, forgerForCategory, FORGERY_KINDS, WORLDS } from '../core/differences.js';
+import { buildDioramaGroup, disposeGroup } from '../world/dioramaBuilder.js';
 import { generate3dCase } from '../world/worlds3d.js';
 
-export function render3dGallery(stage3d) {
+export const GALLERY_LAYOUT = { cols: 12, rows: 6, startX: 36, startY: 64, cellW: 101, cellH: 96, thumbW: 92, thumbH: 80 };
+
+export function getGalleryHit(x, y, pageOffset = 0) {
+  const g = GALLERY_LAYOUT;
+  for (let w = 0; w < g.cols; w++) {
+    for (let m = 0; m < g.rows; m++) {
+      const tx = g.startX + w * g.cellW;
+      const ty = g.startY + m * g.cellH;
+      if (x >= tx && x <= tx + g.thumbW && y >= ty && y <= ty + g.thumbH) {
+        const modelIdx = (pageOffset * g.rows + m) % 15;
+        return { worldIdx: w, modelIdx };
+      }
+    }
+  }
+  return null;
+}
+
+export function render3dGallery(stage3d, pageOffset = 0) {
   const ctx = stage3d.ctx;
   const W = 1280;
   const H = 680;
   ctx.clearRect(0, 0, W, H);
 
   ctx.textAlign = 'left';
-  ctx.font = 'bold 24px Georgia, serif';
+  ctx.font = 'bold 22px Georgia, serif';
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText('THE 3D ARCHIVE GALLERY', 36, 40);
+  ctx.fillText('THE 3D ARCHIVE GALLERY', 36, 38);
 
-  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.font = '600 12px system-ui, sans-serif';
   ctx.fillStyle = '#f4ead2';
-  ctx.fillText('180 3D DIORAMAS · 12 WORLDS · 1,620+ DIFFERENCES · 20 FORGERY KINDS', 390, 38);
+  ctx.fillText('CLICK ANY DIORAMA TO PLAY · 180 MODELS · 12 WORLDS · PRESS ESC TO RETURN', 350, 36);
 
   const renderer = stage3d.renderer;
   const scene = stage3d.createLitScene();
@@ -29,38 +46,34 @@ export function render3dGallery(stage3d) {
   cam.position.set(0, 5.4, 8.6);
   cam.lookAt(0, 0.3, 0);
 
-  const cols = 12;
-  const rows = 6;
-  const startX = 36;
-  const startY = 64;
-  const cellW = 101;
-  const cellH = 96;
-
-  for (let w = 0; w < cols; w++) {
+  const g = GALLERY_LAYOUT;
+  for (let w = 0; w < g.cols; w++) {
     ctx.font = '600 10px system-ui, sans-serif';
     ctx.fillStyle = WORLDS[w].trim;
     ctx.textAlign = 'center';
-    ctx.fillText(WORLDS[w].title.split(' ')[0], startX + w * cellW + 46, startY - 6);
+    ctx.fillText(WORLDS[w].title.split(' ')[0], g.startX + w * g.cellW + 46, g.startY - 6);
 
-    for (let m = 0; m < rows; m++) {
-      const data = generate3dCase(w, m);
+    for (let m = 0; m < g.rows; m++) {
+      const modelIdx = (pageOffset * g.rows + m) % 15;
+      const data = generate3dCase(w, modelIdx);
       const grp = buildDioramaGroup(data, false);
       grp.rotation.y = 0.45 + m * 0.25;
       scene.add(grp);
 
-      const tx = startX + w * cellW;
-      const ty = startY + m * cellH;
-      const wy = H - (ty + 80);
+      const tx = g.startX + w * g.cellW;
+      const ty = g.startY + m * g.cellH;
+      const wy = H - (ty + g.thumbH);
 
       renderer.setClearColor(new THREE.Color(WORLDS[w].sky[0]), 1);
-      renderer.setViewport(tx, wy, 92, 80);
-      renderer.setScissor(tx, wy, 92, 80);
+      renderer.setViewport(tx, wy, g.thumbW, g.thumbH);
+      renderer.setScissor(tx, wy, g.thumbW, g.thumbH);
       renderer.render(scene, cam);
       scene.remove(grp);
+      disposeGroup(grp);
 
       ctx.strokeStyle = 'rgba(212, 168, 83, 0.55)';
       ctx.lineWidth = 1.2;
-      ctx.strokeRect(tx, ty, 92, 80);
+      ctx.strokeRect(tx, ty, g.thumbW, g.thumbH);
     }
   }
 }
@@ -72,13 +85,13 @@ export function render3dCodex(stage3d) {
   ctx.clearRect(0, 0, W, H);
 
   ctx.textAlign = 'left';
-  ctx.font = 'bold 24px Georgia, serif';
+  ctx.font = 'bold 22px Georgia, serif';
   ctx.fillStyle = '#2dd4bf';
-  ctx.fillText('THE 3D TEMPORAL CODEX', 36, 40);
+  ctx.fillText('THE 3D TEMPORAL CODEX · 20 KINDS', 36, 36);
 
-  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.font = '600 12px system-ui, sans-serif';
   ctx.fillStyle = '#a69982';
-  ctx.fillText('20 semantic 3D chrono-anomaly kinds rendered live from twin timelines', 370, 38);
+  ctx.fillText('Every semantic 3D anomaly rendered live from twin timelines · Click or press ESC to return', 480, 34);
 
   const renderer = stage3d.renderer;
   const lScene = stage3d.createLitScene();
@@ -87,15 +100,17 @@ export function render3dCodex(stage3d) {
   cam.position.set(0, 4.4, 7.6);
   cam.lookAt(0, 0.35, 0);
 
-  const cols = 4;
-  const cardW = 292;
-  const cardH = 142;
+  const cols = 5;
+  const cardW = 232;
+  const cardH = 144;
+  const gapX = 12;
+  const gapY = 10;
 
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < FORGERY_KINDS.length; i++) {
     const col = i % cols;
     const row = Math.floor(i / cols);
-    const x = 36 + col * (cardW + 14);
-    const y = 60 + row * (cardH + 10);
+    const x = 36 + col * (cardW + gapX);
+    const y = 54 + row * (cardH + gapY);
 
     const data = generate3dCase(i % 12, Math.floor(i / 12));
     const lg = buildDioramaGroup(data, false);
@@ -105,28 +120,33 @@ export function render3dCodex(stage3d) {
     lScene.add(lg);
     rScene.add(rg);
 
-    const wy = H - (y + 124);
+    const thumbW = 100;
+    const thumbH = 92;
+    const wy = H - (y + 34 + thumbH);
     renderer.setClearColor(new THREE.Color(data.act.sky[0]), 1);
-    renderer.setViewport(x + 12, wy, 128, 92);
-    renderer.setScissor(x + 12, wy, 128, 92);
+    renderer.setViewport(x + 10, wy, thumbW, thumbH);
+    renderer.setScissor(x + 10, wy, thumbW, thumbH);
     renderer.render(lScene, cam);
 
-    renderer.setViewport(x + 152, wy, 128, 92);
-    renderer.setScissor(x + 152, wy, 128, 92);
+    renderer.setViewport(x + 122, wy, thumbW, thumbH);
+    renderer.setScissor(x + 122, wy, thumbW, thumbH);
     renderer.render(rScene, cam);
 
     lScene.remove(lg);
+    disposeGroup(lg);
     rScene.remove(rg);
+    disposeGroup(rg);
 
+    const forger = FORGERS[forgerForCategory(FORGERY_KINDS[i])];
     ctx.strokeStyle = 'rgba(212, 168, 83, 0.45)';
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.2;
     ctx.strokeRect(x, y, cardW, cardH);
-    ctx.strokeRect(x + 12, y + 32, 128, 92);
-    ctx.strokeRect(x + 152, y + 32, 128, 92);
+    ctx.strokeRect(x + 10, y + 34, thumbW, thumbH);
+    ctx.strokeRect(x + 122, y + 34, thumbW, thumbH);
 
     ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = forger.accent;
     ctx.textAlign = 'left';
-    ctx.fillText(`${i + 1} · ${FORGERY_KINDS[i].toUpperCase()}`, x + 12, y + 20);
+    ctx.fillText(`${i + 1} · ${FORGERY_KINDS[i].toUpperCase()}`, x + 10, y + 20);
   }
 }

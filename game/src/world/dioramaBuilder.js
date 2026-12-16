@@ -10,22 +10,35 @@ import { getProceduralTexture } from './textures3d.js';
 
 const matCache = new Map();
 function getMat(hex, opts = {}) {
-  const key = `${hex}|${opts.emissive ?? ''}|${opts.rough ?? 0.65}|${opts.metal ?? 0.1}|${opts.opacity ?? 1}`;
+  const key = `${hex}|${opts.emissive ?? ''}|${opts.rough ?? 0.65}|${opts.metal ?? 0.1}|${opts.opacity ?? 1}|${opts.tex ?? ''}`;
   if (!matCache.has(key)) {
-    matCache.set(
-      key,
-      new THREE.MeshStandardMaterial({
-        color: hex,
-        emissive: opts.emissive ?? 0x000000,
-        emissiveIntensity: opts.emissive ? 0.85 : 0,
-        roughness: opts.rough ?? 0.65,
-        metalness: opts.metal ?? 0.1,
-        transparent: (opts.opacity ?? 1) < 1,
-        opacity: opts.opacity ?? 1,
-      }),
-    );
+    const m = new THREE.MeshStandardMaterial({
+      color: hex,
+      map: opts.tex ? getProceduralTexture(opts.tex, hex) : null,
+      emissive: opts.emissive ?? 0x000000,
+      emissiveIntensity: opts.emissive ? 0.85 : 0,
+      roughness: opts.rough ?? 0.65,
+      metalness: opts.metal ?? 0.1,
+      transparent: (opts.opacity ?? 1) < 1,
+      opacity: opts.opacity ?? 1,
+    });
+    m.userData._cached = true;
+    matCache.set(key, m);
   }
   return matCache.get(key);
+}
+
+export function disposeGroup(group) {
+  if (!group) return;
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      if (obj.geometry) obj.geometry.dispose();
+      const mat = obj.userData._origMat || obj.material;
+      if (mat && !mat.userData?._cached) {
+        mat.dispose();
+      }
+    }
+  });
 }
 
 export function buildDioramaGroup(sceneData, isSuspect) {
@@ -120,19 +133,31 @@ function buildPropMesh(prop, isSuspect) {
   const cat = isSuspect && prop.diff ? prop.diff.category : null;
   const g = new THREE.Group();
 
-  const color = cat === 'color' || cat === 'swapped' ? prop.colorB : cat === 'greyed' ? '#64748b' : prop.colorA;
-  const opacity = cat === 'faded' ? 0.42 : 1;
+  const isBlank = cat === 'blank';
+  const isPattern = cat === 'pattern';
+  const isShape = cat === 'shape';
+  const color = isBlank
+    ? '#e2e8f0'
+    : cat === 'color' || cat === 'swapped'
+      ? prop.colorB
+      : cat === 'greyed'
+        ? '#64748b'
+        : prop.colorA;
+  const opacity = cat === 'faded' ? 0.38 : 1;
   const omitTop = cat === 'missing';
   const addExtra = cat === 'extra' || cat === 'doubled';
   const countMod = cat === 'count' ? prop.count + 2 : prop.count;
 
-  const baseMat = getMat(color, { opacity });
-  const trimMat = getMat('#fef3c7', { opacity });
-  const darkMat = getMat('#29211a', { opacity });
-  const glowMat = getMat(cat === 'light' || cat === 'phase' ? '#334155' : '#fde047', {
-    emissive: cat === 'light' || cat === 'phase' ? undefined : '#f59e0b',
-    opacity,
-  });
+  const baseMat = getMat(color, { opacity, tex: isPattern ? 'stripe' : '' });
+  const trimMat = getMat(isBlank ? '#cbd5e1' : '#fef3c7', { opacity });
+  const darkMat = getMat(isBlank ? '#94a3b8' : '#29211a', { opacity });
+  const glowMat = getMat(
+    cat === 'light' ? '#1e293b' : cat === 'phase' ? '#38bdf8' : '#fde047',
+    {
+      emissive: cat === 'light' ? undefined : cat === 'phase' ? '#0284c7' : '#f59e0b',
+      opacity,
+    },
+  );
 
   switch (prop.kind) {
     case 'villager': {
@@ -471,17 +496,18 @@ function buildPropMesh(prop, isSuspect) {
 
   // Apply spatial transforms & mutations
   g.position.set(
-    prop.x + (cat === 'moved' ? 0.42 : 0),
-    prop.y + (cat === 'lifted' ? 0.42 : 0),
+    prop.x + (cat === 'moved' ? 0.44 : 0),
+    prop.y + (cat === 'lifted' ? 0.44 : 0),
     prop.z,
   );
   g.rotation.y = prop.yaw + (cat === 'rotated' ? Math.PI : 0);
-  if (cat === 'tilted') g.rotation.z = 0.38;
+  if (cat === 'tilted') g.rotation.z = 0.4;
   if (cat === 'toppled') g.rotation.z = 1.25;
 
-  const s = prop.scale * (cat === 'size' ? 1.32 : 1);
-  g.scale.set(s, s * (cat === 'stretch' ? 1.42 : 1), s);
+  const s = prop.scale * (cat === 'size' ? 1.34 : 1);
+  g.scale.set(s, s * (cat === 'stretch' ? 1.44 : 1), s);
   g.userData.prop = prop;
   g.userData.kind = prop.kind;
+  g.userData.diffId = prop.diff ? prop.diff.id : null;
   return g;
 }
