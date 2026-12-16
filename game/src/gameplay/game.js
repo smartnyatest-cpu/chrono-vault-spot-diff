@@ -57,7 +57,7 @@ const state = {
   misses: [],
   callouts: [],
   particles: [],
-  swabY: 0,
+  swabZ: -3.4,
   swabTimer: 18,
   viewMode: 'play',
   dragging: false,
@@ -75,7 +75,7 @@ function loadCase(actIndex, caseIndex) {
   state.streak = 1;
   state.timeLeft = state.scene.timeLimit;
   state.turntableYaw = 0.42;
-  state.swabY = 0;
+  state.swabZ = -3.4;
   state.swabTimer = 18;
   state.uvTarget = null;
   state.hintTarget = null;
@@ -160,7 +160,7 @@ function handlePlateClick(x, y) {
     const pts = 200 * state.streak;
     state.score += pts;
     state.streak = Math.min(5, state.streak + 1);
-    if (state.streak >= 2 && state.swabY > 0) state.swabY = Math.max(0, state.swabY - 65);
+    if (state.streak >= 2 && state.swabZ > -3.4) state.swabZ = Math.max(-3.4, state.swabZ - 1.1);
 
     const rp = stage.projectDiffToPlate(matched, rect, state.turntableYaw);
     state.callouts.push({
@@ -346,7 +346,7 @@ function applyShotQuery() {
     if (diffs.length > 5) diffs[diffs.length - 1].cleaned = true;
     state.streak = Math.min(5, foundN + 1);
     state.timeLeft = state.scene.timeLimit - 24;
-    state.swabY = 148;
+    state.swabZ = -0.35;
     state.uvTarget = diffs[Math.min(foundN + 1, diffs.length - 1)];
     if (shot === 'backside') {
       state.turntableYaw = 3.25;
@@ -365,19 +365,20 @@ function loop(now) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     state.swabTimer -= dt;
     if (state.swabTimer <= 0) {
-      state.swabY += dt * 28;
+      state.swabZ += dt * 0.42;
       for (const d of state.scene.differences) {
         if (!d.found && !d.cleaned) {
-          const rp = stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw);
-          if (rp && rp.y - RIGHT_RECT.y <= state.swabY - 10) {
+          const rz = d.z * Math.cos(state.turntableYaw) - d.x * Math.sin(state.turntableYaw);
+          if (rz <= state.swabZ - 0.15) {
             d.cleaned = true;
-            state.callouts.push({ x: rp.x, y: rp.y, text: `WIPED · ${d.label}`, age: 0 });
+            const rp = stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw);
+            if (rp) state.callouts.push({ x: rp.x, y: rp.y, text: `WIPED · ${d.label}`, age: 0 });
             syncHud();
           }
         }
       }
-      if (state.swabY >= 490) {
-        state.swabY = 0;
+      if (state.swabZ >= 3.4) {
+        state.swabZ = -3.4;
         state.swabTimer = 18;
       }
     }

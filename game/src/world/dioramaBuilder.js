@@ -112,6 +112,97 @@ function buildPropMesh(prop, isSuspect) {
   });
 
   switch (prop.kind) {
+    case 'pagoda': {
+      for (let t = 0; t < 3; t++) {
+        const tier = new THREE.Mesh(new THREE.BoxGeometry(0.68 - t * 0.14, 0.28, 0.68 - t * 0.14), baseMat);
+        tier.position.y = 0.14 + t * 0.42;
+        tier.castShadow = true;
+        g.add(tier);
+        if (!omitTop || t < 2) {
+          const eave = new THREE.Mesh(new THREE.ConeGeometry(0.56 - t * 0.1, 0.2, 4), darkMat);
+          eave.position.y = 0.36 + t * 0.42;
+          eave.rotation.y = Math.PI / 4;
+          g.add(eave);
+        }
+      }
+      break;
+    }
+    case 'pyramid': {
+      const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.15, 4), getMat('#e9c46a', { opacity }));
+      pyr.position.y = 0.57;
+      pyr.rotation.y = Math.PI / 4;
+      pyr.castShadow = true;
+      g.add(pyr);
+      if (!omitTop) {
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.32, 4), glowMat);
+        tip.position.y = 1.05;
+        tip.rotation.y = Math.PI / 4;
+        g.add(tip);
+      }
+      break;
+    }
+    case 'palm': {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.05, 8), darkMat);
+      trunk.position.y = 0.52;
+      trunk.rotation.z = 0.12;
+      g.add(trunk);
+      for (let f = 0; f < 5; f++) {
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 5), getMat('#2a9d8f', { opacity }));
+        frond.position.set(Math.cos((f / 5) * Math.PI * 2) * 0.22, 1.02, Math.sin((f / 5) * Math.PI * 2) * 0.22);
+        frond.rotation.z = Math.PI / 3;
+        frond.rotation.y = (f / 5) * Math.PI * 2;
+        g.add(frond);
+      }
+      break;
+    }
+    case 'coral': {
+      for (let b = 0; b < Math.min(countMod + 1, 5); b++) {
+        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.75 + (b % 2) * 0.3, 8), baseMat);
+        branch.position.set((b - 1.5) * 0.16, 0.42, (b % 2) * 0.14 - 0.07);
+        branch.rotation.z = (b - 1.5) * 0.22;
+        branch.castShadow = true;
+        g.add(branch);
+      }
+      break;
+    }
+    case 'crystal': {
+      for (let c = 0; c < 3; c++) {
+        const spire = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.24 - c * 0.04),
+          getMat(cat === 'color' ? prop.colorB : '#a855f7', { emissive: '#7e22ce', opacity }),
+        );
+        spire.scale.set(0.7, 2.2, 0.7);
+        spire.position.set((c - 1) * 0.2, 0.45 + (c === 1 ? 0.22 : 0), 0);
+        g.add(spire);
+      }
+      break;
+    }
+    case 'ferris': {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 0.9, 6), darkMat);
+      stand.position.y = 0.45;
+      g.add(stand);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 8, 20), baseMat);
+      wheel.position.y = 1.02;
+      g.add(wheel);
+      for (let c = 0; c < 6; c++) {
+        const a = (c / 6) * Math.PI * 2;
+        const car = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), glowMat);
+        car.position.set(Math.cos(a) * 0.56, 1.02 + Math.sin(a) * 0.56, 0);
+        g.add(car);
+      }
+      break;
+    }
+    case 'cauldron': {
+      const pot = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65), darkMat);
+      pot.position.y = 0.36;
+      g.add(pot);
+      if (!omitTop) {
+        const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 14), getMat('#10b981', { emissive: '#059669' }));
+        brew.position.y = 0.44;
+        g.add(brew);
+      }
+      break;
+    }
     case 'tower':
     case 'lighthouse': {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.45, 12), baseMat);

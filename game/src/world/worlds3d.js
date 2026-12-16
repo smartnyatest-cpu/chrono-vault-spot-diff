@@ -129,18 +129,18 @@ export function generate3dCase(worldIdx, modelIdx) {
 
 function getWorldPropMix(worldId) {
   const map = {
-    harbor: ['tower', 'house', 'lighthouse', 'boat', 'crates', 'lantern', 'tree'],
-    windmill: ['windmill', 'house', 'tree', 'well', 'crates', 'lantern', 'arch'],
-    alpine: ['chalet', 'tree', 'lantern', 'well', 'crates', 'tower', 'arch'],
-    observatory: ['dome', 'tower', 'arch', 'lantern', 'crates', 'tree', 'well'],
-    pagoda: ['tower', 'arch', 'lantern', 'tree', 'well', 'house', 'boat'],
-    reef: ['arch', 'lighthouse', 'boat', 'crates', 'mushroom', 'dome', 'lantern'],
-    skyport: ['balloon', 'tower', 'crates', 'windmill', 'lantern', 'house', 'dome'],
-    apothecary: ['tower', 'chalet', 'lantern', 'well', 'crates', 'mushroom', 'arch'],
-    mushroom: ['mushroom', 'tree', 'well', 'lantern', 'chalet', 'crates', 'arch'],
-    carnival: ['balloon', 'tower', 'windmill', 'lantern', 'crates', 'house', 'dome'],
-    oasis: ['dome', 'arch', 'tower', 'well', 'crates', 'lantern', 'house'],
-    moonbase: ['dome', 'tower', 'balloon', 'lantern', 'crates', 'arch', 'windmill'],
+    harbor: ['lighthouse', 'boat', 'house', 'tower', 'crates', 'lantern'],
+    windmill: ['windmill', 'arch', 'house', 'tree', 'well', 'crates'],
+    alpine: ['chalet', 'tree', 'chalet', 'lantern', 'well', 'tower'],
+    observatory: ['dome', 'dome', 'arch', 'tower', 'lantern', 'crates'],
+    pagoda: ['pagoda', 'arch', 'lantern', 'tree', 'pagoda', 'boat'],
+    reef: ['coral', 'arch', 'coral', 'crates', 'lighthouse', 'boat'],
+    skyport: ['balloon', 'balloon', 'windmill', 'tower', 'crates', 'lantern'],
+    apothecary: ['cauldron', 'tower', 'chalet', 'lantern', 'mushroom', 'well'],
+    mushroom: ['mushroom', 'mushroom', 'tree', 'well', 'lantern', 'arch'],
+    carnival: ['ferris', 'balloon', 'house', 'lantern', 'crates', 'windmill'],
+    oasis: ['pyramid', 'dome', 'palm', 'well', 'arch', 'crates'],
+    moonbase: ['crystal', 'dome', 'balloon', 'crystal', 'tower', 'lantern'],
   };
   return map[worldId] || map.harbor;
 }

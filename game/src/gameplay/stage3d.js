@@ -37,6 +37,18 @@ export class Stage3D {
     this.rightScene = this.createLitScene();
     this.leftGroup = null;
     this.rightGroup = null;
+
+    // 3D Restorer Swab sweeping across the Suspect Turntable surface
+    const swabMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.9,
+      transparent: true,
+      opacity: 0.85,
+    });
+    this.swabMesh = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.14, 0.18), swabMat);
+    this.swabMesh.position.set(0, 0.14, -3.4);
+    this.rightScene.add(this.swabMesh);
   }
 
   createLitScene() {
@@ -132,6 +144,12 @@ export class Stage3D {
     const skyColor = preset ? new THREE.Color(preset.sky) : new THREE.Color(state.scene.act.sky[0]);
     this.renderer.setClearColor(skyColor, 1);
 
+    // Update 3D Restorer Swab sweeping across the ground of the right turntable
+    if (this.swabMesh) {
+      this.swabMesh.visible = state.phase === 'play' && state.swabZ > -3.4;
+      this.swabMesh.position.z = state.swabZ;
+    }
+
     // Left viewport (WebGL y is bottom-up)
     const webglY = H - (LEFT_RECT.y + LEFT_RECT.h);
     this.renderer.setViewport(LEFT_RECT.x, webglY, LEFT_RECT.w, LEFT_RECT.h);
@@ -143,15 +161,11 @@ export class Stage3D {
     this.renderer.setScissor(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
     this.renderer.render(this.rightScene, this.camera);
 
-    // 2D Overlay framing, markers, swab, candle, log, slip cards
+    // 2D Overlay framing, markers, candle, log, slip cards
     this.drawFrame(ctx, LEFT_RECT, 'THE ORIGINAL · 3D TURNTABLE', state.scene.act.trim);
-    this.drawFrame(ctx, RIGHT_RECT, 'THE FORGERY · ROTATE Q / E', state.scene.act.trim);
+    this.drawFrame(ctx, RIGHT_RECT, 'THE FORGERY · RESTORER SWEEPS GROUND', state.scene.act.trim);
     this.drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman);
     this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
-
-    if (state.swabY > 0 && state.phase === 'play') {
-      this.drawRestorerSwab(ctx, RIGHT_RECT, state.swabY);
-    }
 
     if (state.uvTarget && !state.uvTarget.found) {
       const lp = this.projectDiffToPlate(state.uvTarget, LEFT_RECT, state.turntableYaw);
