@@ -50,6 +50,8 @@ const state = {
   streak: 1,
   timeLeft: 135,
   turntableYaw: 0.42,
+  cameraPitch: 0.56,
+  cameraZoom: 8.6,
   skyPreset: null, // null (world default) | 'daylight' | 'sunset' | 'night'
   xrayActive: false,
   uvTarget: null,
@@ -63,6 +65,7 @@ const state = {
   dragging: false,
   dragMoved: false,
   lastDragX: 0,
+  lastDragY: 0,
   frozen: false,
 };
 
@@ -259,14 +262,22 @@ overlayCanvas.addEventListener('mousedown', (ev) => {
   state.dragging = true;
   state.dragMoved = false;
   state.lastDragX = ev.clientX;
+  state.lastDragY = ev.clientY;
 });
 window.addEventListener('mousemove', (ev) => {
   if (!state.dragging) return;
   const dx = ev.clientX - state.lastDragX;
-  if (Math.abs(dx) > 3) state.dragMoved = true;
+  const dy = ev.clientY - state.lastDragY;
+  if (Math.abs(dx) > 3 || Math.abs(dy) > 3) state.dragMoved = true;
   state.turntableYaw += dx * 0.01;
+  state.cameraPitch = Math.max(0.28, Math.min(1.05, state.cameraPitch + dy * 0.006));
   state.lastDragX = ev.clientX;
+  state.lastDragY = ev.clientY;
 });
+overlayCanvas.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  state.cameraZoom = Math.max(5.5, Math.min(11.5, state.cameraZoom + ev.deltaY * 0.005));
+}, { passive: false });
 window.addEventListener('mouseup', () => {
   state.dragging = false;
 });
@@ -301,6 +312,10 @@ window.addEventListener('keydown', (ev) => {
   else if (ev.key === '3') state.skyPreset = 'night';
   else if (ev.key === 'q' || ev.key === 'Q') state.turntableYaw -= 0.35;
   else if (ev.key === 'e' || ev.key === 'E') state.turntableYaw += 0.35;
+  else if (ev.key === 'w' || ev.key === 'W') state.cameraPitch = Math.min(1.05, state.cameraPitch + 0.08);
+  else if (ev.key === 's' || ev.key === 'S') state.cameraPitch = Math.max(0.28, state.cameraPitch - 0.08);
+  else if (ev.key === '=' || ev.key === '+') state.cameraZoom = Math.max(5.5, state.cameraZoom - 0.5);
+  else if (ev.key === '-' || ev.key === '_') state.cameraZoom = Math.min(11.5, state.cameraZoom + 0.5);
   else if (ev.key === 'g' || ev.key === 'G') state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery';
   else if (ev.key === 'c' || ev.key === 'C') state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex';
   else if (ev.key === 'x' || ev.key === 'X') { state.xrayActive = !state.xrayActive; syncHud(); }

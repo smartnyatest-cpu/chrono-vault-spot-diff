@@ -112,10 +112,16 @@ export class Stage3D {
 
     if (!state.scene || !this.leftGroup || !this.rightGroup) return;
 
+    // Update camera pitch & zoom smoothly
+    const dist = state.cameraZoom ?? 8.6;
+    const pitch = state.cameraPitch ?? 0.56;
+    this.camera.position.set(0, Math.sin(pitch) * dist, Math.cos(pitch) * dist);
+    this.camera.lookAt(0, 0.35, 0);
+
     this.leftGroup.rotation.y = state.turntableYaw;
     this.rightGroup.rotation.y = state.turntableYaw;
 
-    // Animate 3D windmill sails, floating clouds, and rocking boats on both turntables
+    // Animate 3D windmill sails, floating clouds, weather particles, and rocking boats
     for (const grp of [this.leftGroup, this.rightGroup]) {
       grp.traverse((obj) => {
         if (obj.isMesh && obj.material) {
@@ -125,6 +131,8 @@ export class Stage3D {
           obj.rotation.z = nowSec * 1.1;
         } else if (obj.name === 'skyClouds') {
           obj.position.y = Math.sin(nowSec * 0.9) * 0.08;
+        } else if (obj.name === 'weatherParticles') {
+          obj.rotation.y = nowSec * 0.25;
         } else if (obj.userData?.kind === 'boat') {
           obj.rotation.z = Math.sin(nowSec * 1.7 + obj.position.x) * 0.05;
         }

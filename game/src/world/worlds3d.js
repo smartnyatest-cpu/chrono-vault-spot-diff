@@ -32,26 +32,36 @@ const PALETTES = [
   ['#f59e0b', '#ec4899'],
 ];
 
-// 18 curated 3D turntable positions (inner, mid, outer rim, front, sides, and back)
+// 28 curated 3D turntable positions (inner, mid, outer rim, front, sides, and back)
 const TURNTABLE_SLOTS = [
-  { x: 0, y: 0, z: 0.2, zone: 'center' },
-  { x: -1.75, y: 0, z: 1.45, zone: 'front' },
+  { x: 0, y: 0.14, z: 0.2, zone: 'center' },
+  { x: -1.75, y: 0.14, z: 1.45, zone: 'front' },
   { x: 0.05, y: 0, z: 2.05, zone: 'front' },
-  { x: 1.75, y: 0, z: 1.4, zone: 'front' },
+  { x: 1.75, y: 0.14, z: 1.4, zone: 'front' },
   { x: -2.45, y: 0, z: 0.1, zone: 'side' },
   { x: 2.45, y: 0, z: 0.15, zone: 'side' },
-  { x: -1.65, y: 0, z: -1.55, zone: 'back' },
+  { x: -1.65, y: 0.14, z: -1.55, zone: 'back' },
   { x: 0.0, y: 0, z: -2.1, zone: 'back' },
-  { x: 1.7, y: 0, z: -1.5, zone: 'back' },
-  { x: -0.95, y: 0, z: 1.05, zone: 'front' },
-  { x: 1.05, y: 0, z: 1.0, zone: 'front' },
-  { x: -1.05, y: 0, z: -1.05, zone: 'back' },
-  { x: 1.0, y: 0, z: -1.05, zone: 'back' },
+  { x: 1.7, y: 0.14, z: -1.5, zone: 'back' },
+  { x: -0.95, y: 0.14, z: 1.05, zone: 'front' },
+  { x: 1.05, y: 0.14, z: 1.0, zone: 'front' },
+  { x: -1.05, y: 0.14, z: -1.05, zone: 'back' },
+  { x: 1.0, y: 0.14, z: -1.05, zone: 'back' },
   { x: 2.1, y: 0, z: -0.75, zone: 'back' },
   { x: -2.1, y: 0, z: -0.8, zone: 'back' },
-  { x: -0.85, y: 0, z: 2.35, zone: 'front' },
-  { x: 0.9, y: 0, z: 2.35, zone: 'front' },
+  { x: -0.85, y: 0, z: 2.45, zone: 'front' },
+  { x: 0.9, y: 0, z: 2.45, zone: 'front' },
   { x: -2.25, y: 0, z: 1.15, zone: 'side' },
+  { x: 2.35, y: 0, z: 1.05, zone: 'side' },
+  { x: -0.45, y: 0.14, z: 0.55, zone: 'center' },
+  { x: 0.55, y: 0.14, z: -0.45, zone: 'center' },
+  { x: -1.35, y: 0, z: 2.1, zone: 'front' },
+  { x: 1.4, y: 0, z: 2.05, zone: 'front' },
+  { x: -2.65, y: 0, z: -0.45, zone: 'side' },
+  { x: 2.65, y: 0, z: -0.4, zone: 'side' },
+  { x: -0.65, y: 0, z: -2.55, zone: 'back' },
+  { x: 0.75, y: 0, z: -2.55, zone: 'back' },
+  { x: 0.0, y: 0, z: 2.75, zone: 'front' },
 ];
 
 export function generate3dCase(worldIdx, modelIdx) {
@@ -62,7 +72,7 @@ export function generate3dCase(worldIdx, modelIdx) {
 
   const worldKinds = getWorldPropMix(world.id);
   const slots = shuffle(rng, TURNTABLE_SLOTS);
-  const propCount = 17;
+  const propCount = 26;
   const diffCount = Math.min(world.diffCount, propCount - 2);
 
   const props = [];
@@ -129,18 +139,18 @@ export function generate3dCase(worldIdx, modelIdx) {
 
 function getWorldPropMix(worldId) {
   const map = {
-    harbor: ['lighthouse', 'boat', 'house', 'tower', 'crates', 'lantern'],
-    windmill: ['windmill', 'arch', 'house', 'tree', 'well', 'crates'],
-    alpine: ['chalet', 'tree', 'chalet', 'lantern', 'well', 'tower'],
-    observatory: ['dome', 'dome', 'arch', 'tower', 'lantern', 'crates'],
-    pagoda: ['pagoda', 'arch', 'lantern', 'tree', 'pagoda', 'boat'],
-    reef: ['coral', 'arch', 'coral', 'crates', 'lighthouse', 'boat'],
-    skyport: ['balloon', 'balloon', 'windmill', 'tower', 'crates', 'lantern'],
-    apothecary: ['cauldron', 'tower', 'chalet', 'lantern', 'mushroom', 'well'],
-    mushroom: ['mushroom', 'mushroom', 'tree', 'well', 'lantern', 'arch'],
-    carnival: ['ferris', 'balloon', 'house', 'lantern', 'crates', 'windmill'],
-    oasis: ['pyramid', 'dome', 'palm', 'well', 'arch', 'crates'],
-    moonbase: ['crystal', 'dome', 'balloon', 'crystal', 'tower', 'lantern'],
+    harbor: ['lighthouse', 'boat', 'house', 'stall', 'villager', 'crates', 'lantern', 'fence'],
+    windmill: ['windmill', 'arch', 'house', 'tree', 'villager', 'well', 'fence', 'bench'],
+    alpine: ['chalet', 'tree', 'chalet', 'villager', 'lantern', 'well', 'fence', 'bench'],
+    observatory: ['dome', 'dome', 'arch', 'tower', 'villager', 'lantern', 'crates', 'bench'],
+    pagoda: ['pagoda', 'arch', 'lantern', 'tree', 'villager', 'pagoda', 'boat', 'bench'],
+    reef: ['coral', 'arch', 'coral', 'crates', 'lighthouse', 'boat', 'lantern'],
+    skyport: ['balloon', 'balloon', 'windmill', 'tower', 'stall', 'villager', 'crates', 'lantern'],
+    apothecary: ['cauldron', 'tower', 'chalet', 'stall', 'villager', 'lantern', 'mushroom', 'well'],
+    mushroom: ['mushroom', 'mushroom', 'tree', 'villager', 'well', 'lantern', 'fence', 'bench'],
+    carnival: ['ferris', 'balloon', 'stall', 'house', 'villager', 'lantern', 'crates', 'fence'],
+    oasis: ['pyramid', 'dome', 'palm', 'stall', 'villager', 'well', 'arch', 'crates'],
+    moonbase: ['crystal', 'dome', 'balloon', 'crystal', 'villager', 'tower', 'lantern'],
   };
   return map[worldId] || map.harbor;
 }

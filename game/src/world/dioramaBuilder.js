@@ -5,6 +5,8 @@
  */
 
 import * as THREE from 'three';
+import { buildWorldTerrain } from './terrain3d.js';
+import { getProceduralTexture } from './textures3d.js';
 
 const matCache = new Map();
 function getMat(hex, opts = {}) {
@@ -46,14 +48,8 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   brassRim.position.y = -0.05;
   root.add(brassRim);
 
-  // Terrain top disk
-  const terrain = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.35, 3.35, 0.12, 48),
-    getMat(sceneData.groundColor, { rough: 0.85 }),
-  );
-  terrain.position.y = -0.04;
-  terrain.receiveShadow = true;
-  root.add(terrain);
+  // Multi-tier sculpted terrain base & perimeter landmarks
+  root.add(buildWorldTerrain(sceneData.act.id, sceneData.groundColor, getMat));
 
   // Degree tick pegs around rim
   for (let i = 0; i < 12; i++) {
@@ -90,6 +86,21 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   }
   root.add(cloudGroup);
 
+  // 3D Weather particles (snowflakes, fireflies, bubbles, or glowing embers)
+  const weatherGroup = new THREE.Group();
+  weatherGroup.name = 'weatherParticles';
+  const wId = sceneData.act.id;
+  const pCol = wId === 'alpine' ? '#ffffff' : wId === 'reef' ? '#bae6fd' : wId === 'mushroom' || wId === 'pagoda' ? '#fde047' : '#fb923c';
+  const pMat = getMat(pCol, { emissive: wId === 'alpine' ? undefined : pCol, opacity: 0.85 });
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const rad = 0.8 + (i % 4) * 0.65;
+    const speck = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), pMat);
+    speck.position.set(Math.cos(a) * rad, 0.55 + (i % 5) * 0.42, Math.sin(a) * rad);
+    weatherGroup.add(speck);
+  }
+  root.add(weatherGroup);
+
   return root;
 }
 
@@ -112,6 +123,55 @@ function buildPropMesh(prop, isSuspect) {
   });
 
   switch (prop.kind) {
+    case 'villager': {
+      const coat = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), baseMat);
+      coat.position.y = 0.21;
+      coat.castShadow = true;
+      g.add(coat);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), trimMat);
+      head.position.y = 0.48;
+      g.add(head);
+      if (!omitTop) {
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.1, 8), darkMat);
+        hat.position.y = 0.58;
+        g.add(hat);
+      }
+      break;
+    }
+    case 'stall': {
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.42), getMat('#78350f', { opacity }));
+      counter.position.y = 0.17;
+      g.add(counter);
+      for (const px of [-0.28, 0.28]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.56, 6), darkMat);
+        pole.position.set(px, 0.45, -0.14);
+        g.add(pole);
+      }
+      if (!omitTop) {
+        for (let s = 0; s < 4; s++) {
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.06, 0.5),
+            s % 2 === 0 ? baseMat : trimMat,
+          );
+          stripe.position.set(-0.27 + s * 0.18, 0.72, 0.02);
+          stripe.rotation.x = 0.22;
+          g.add(stripe);
+        }
+      }
+      break;
+    }
+    case 'fence':
+    case 'bench': {
+      for (let p = 0; p < Math.min(countMod + 1, 4); p++) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.08), darkMat);
+        post.position.set(-0.3 + p * 0.2, 0.16, 0);
+        g.add(post);
+      }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.12), baseMat);
+      rail.position.y = 0.22;
+      g.add(rail);
+      break;
+    }
     case 'pagoda': {
       for (let t = 0; t < 3; t++) {
         const tier = new THREE.Mesh(new THREE.BoxGeometry(0.68 - t * 0.14, 0.28, 0.68 - t * 0.14), baseMat);
@@ -222,7 +282,9 @@ function buildPropMesh(prop, isSuspect) {
     }
     case 'house':
     case 'chalet': {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.68, 0.66), baseMat);
+      const brickTex = getProceduralTexture('brick', color);
+      const wallMat = new THREE.MeshStandardMaterial({ color, map: brickTex, roughness: 0.72, transparent: opacity < 1, opacity });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.68, 0.66), wallMat);
       box.position.y = 0.34;
       box.castShadow = true;
       g.add(box);
@@ -232,6 +294,13 @@ function buildPropMesh(prop, isSuspect) {
         roof.rotation.y = Math.PI / 4;
         roof.castShadow = true;
         g.add(roof);
+        // Chimney + rising smoke puff
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), darkMat);
+        chim.position.set(0.22, 0.95, 0.12);
+        g.add(chim);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), getMat('#e2e8f0', { opacity: 0.65 }));
+        puff.position.set(0.24, 1.2, 0.12);
+        g.add(puff);
       }
       for (let i = 0; i < Math.min(countMod, 4); i++) {
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.05), glowMat);
