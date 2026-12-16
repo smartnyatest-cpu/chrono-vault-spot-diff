@@ -1,5 +1,6 @@
 /**
- * 10-World x 12-Painting (120 paintings, 1,080+ differences) procedural scene generator.
+ * 10-World x 12-Painting (120 paintings, 1,104+ differences) procedural storybook generator.
+ * Every single world has its own bespoke multi-layer architectural/environmental illustration.
  */
 
 import { mulberry32, pick, randInt, shuffle } from '../core/rng.js';
@@ -113,22 +114,22 @@ function getWorldSlots(worldId, rng) {
     ];
   }
   const base = [
-    { slotId: 'skyOrb', x: 96, y: 72, category: 'phase', label: 'Celestial Orb · Phase', logText: 'the sky orb changed phase' },
-    { slotId: 'skyComet', x: 185, y: 54, category: 'missing', label: 'Comet · Omission', logText: 'the shooting comet vanished' },
-    { slotId: 'skyBanner', x: 280, y: 78, category: 'color', label: 'Canopy · Pigment', logText: 'the canopy shifted colour' },
-    { slotId: 'skyDetail', x: 430, y: 82, category: 'missing', label: 'Sky Relic · Omission', logText: 'a high detail vanished' },
-    { slotId: 'leftMid', x: 108, y: 204, category: 'count', label: 'Left Alcove · Count', logText: 'ornaments changed count: 3 → 4' },
+    { slotId: 'skyOrb', x: 90, y: 68, category: 'phase', label: 'Celestial Orb · Phase', logText: 'the sky orb changed phase' },
+    { slotId: 'skyComet', x: 200, y: 58, category: 'missing', label: 'Sky Detail · Omission', logText: 'a sky detail vanished' },
+    { slotId: 'skyBanner', x: 325, y: 74, category: 'color', label: 'Canopy · Pigment', logText: 'the upper banner changed colour' },
+    { slotId: 'skyDetail', x: 455, y: 76, category: 'missing', label: 'High Perch · Omission', logText: 'a drifting cloud vanished' },
+    { slotId: 'leftMid', x: 96, y: 204, category: 'count', label: 'Left Alcove · Count', logText: 'ornaments changed count: 3 → 4' },
     { slotId: 'centerMid', x: 280, y: 196, category: 'flip', label: 'Centerpiece · Flipped', logText: 'the centerpiece turned around' },
-    { slotId: 'rightMid', x: 452, y: 204, category: 'color', label: 'Right Vessel · Pigment', logText: 'the right vessel changed dye' },
-    { slotId: 'benchLeft', x: 118, y: 332, category: 'extra', label: 'Foreground · Extra', logText: 'an extra curio appeared' },
-    { slotId: 'benchCenter', x: 280, y: 336, category: 'shape', label: 'Tabletop · Motif', logText: 'the tabletop motif swapped' },
-    { slotId: 'benchRight', x: 446, y: 330, category: 'light', label: 'Corner Lamp · Light', logText: 'the corner lantern went out' },
-    { slotId: 'floorLeft', x: 168, y: 430, category: 'flip', label: 'Lower Relic · Flipped', logText: 'the lower relic reversed' },
-    { slotId: 'floorRight', x: 392, y: 430, category: 'count', label: 'Lower Stack · Count', logText: 'the lower stack changed count' },
+    { slotId: 'rightMid', x: 460, y: 204, category: 'color', label: 'Right Feature · Pigment', logText: 'the right feature changed hue' },
+    { slotId: 'benchLeft', x: 112, y: 334, category: 'extra', label: 'Foreground · Extra', logText: 'an extra curio appeared' },
+    { slotId: 'benchCenter', x: 280, y: 334, category: 'shape', label: 'Centerpiece · Motif', logText: 'the central motif swapped' },
+    { slotId: 'benchRight', x: 448, y: 332, category: 'light', label: 'Lantern · Light', logText: 'the corner lantern went dark' },
+    { slotId: 'floorLeft', x: 168, y: 426, category: 'flip', label: 'Lower Relic · Flipped', logText: 'the lower relic reversed' },
+    { slotId: 'floorRight', x: 396, y: 426, category: 'count', label: 'Lower Stack · Count', logText: 'the lower stack changed count' },
   ];
   for (const s of base) {
-    s.x += randInt(rng, -8, 8);
-    s.y += randInt(rng, -5, 5);
+    s.x += randInt(rng, -6, 6);
+    s.y += randInt(rng, -4, 4);
   }
   return base;
 }
@@ -138,14 +139,15 @@ function mut(scene, isSuspect, slotId) {
 }
 
 export function drawPlateScene(ctx, scene, isSuspect, animTime) {
-  if (scene.act.id === 'harbor' || scene.act.id === 'rooftops') {
-    drawHarborAndRooftops(ctx, scene, isSuspect);
+  const id = scene.act.id;
+  if (id === 'harbor' || id === 'rooftops') {
+    drawHarborAndRooftops(ctx, scene, isSuspect, animTime);
   } else {
-    drawThemedWorld(ctx, scene, isSuspect, animTime);
+    drawBespokeWorld(ctx, scene, isSuspect, animTime);
   }
 }
 
-function drawHarborAndRooftops(ctx, scene, isSuspect) {
+function drawHarborAndRooftops(ctx, scene, isSuspect, animTime) {
   const pal = scene.palette;
   drawSkyWithStarsAndComet(
     ctx,
@@ -162,8 +164,9 @@ function drawHarborAndRooftops(ctx, scene, isSuspect) {
   drawMoon(ctx, 76, 68, Boolean(mut(scene, isSuspect, 'moon')), pal.skyTop);
 
   const balColor = mut(scene, isSuspect, 'balloon') ? pal.altAccent : pal.accent;
+  const bob = Math.sin(animTime * 1.4) * 2.5;
   ctx.save();
-  ctx.translate(174, 72);
+  ctx.translate(174, 72 + bob);
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -188,10 +191,9 @@ function drawHarborAndRooftops(ctx, scene, isSuspect) {
   ctx.restore();
 
   if (!mut(scene, isSuspect, 'cloud')) {
-    drawFluffyCloud(ctx, 468, 72);
+    drawFluffyCloud(ctx, 468 + Math.sin(animTime * 0.5) * 3, 72);
   }
 
-  // Harbor water
   const sea = ctx.createLinearGradient(0, 305, 0, 392);
   sea.addColorStop(0, '#2a4a6e');
   sea.addColorStop(1, '#15273d');
@@ -202,7 +204,6 @@ function drawHarborAndRooftops(ctx, scene, isSuspect) {
     ctx.fillRect(24 + ((i * 43 + scene.seed) % 500), 320 + (i % 4) * 14, 22, 2);
   }
 
-  // Dense overlapping skyline (zero gaps across 560px)
   drawObservatoryDome(ctx, 320, 174, mut(scene, isSuspect, 'observatory') ? -1 : 1);
 
   drawDetailedTownhouse(ctx, {
@@ -217,7 +218,6 @@ function drawHarborAndRooftops(ctx, scene, isSuspect) {
     flowerBox: true,
   });
   drawWaterTank(ctx, 64, 158, mut(scene, isSuspect, 'waterTank') ? 2 : 3);
-
   drawClockTower(ctx, 152, 138, mut(scene, isSuspect, 'clockHands') ? -1 : 1);
 
   drawDetailedTownhouse(ctx, {
@@ -260,8 +260,9 @@ function drawHarborAndRooftops(ctx, scene, isSuspect) {
 
   drawLighthouse(ctx, 492, 310, mut(scene, isSuspect, 'lighthouse') ? pal.altAccent : '#e11d48', true);
 
-  drawSailboat(ctx, 156, 346, mut(scene, isSuspect, 'sailboatA') ? -1 : 1, pal.accent, 0.95);
-  drawSailboat(ctx, 356, 348, -1, mut(scene, isSuspect, 'sailboatB') ? pal.altAccent : pal.accent, 0.85);
+  const boatBob = Math.sin(animTime * 2) * 1.5;
+  drawSailboat(ctx, 156, 346 + boatBob, mut(scene, isSuspect, 'sailboatA') ? -1 : 1, pal.accent, 0.95);
+  drawSailboat(ctx, 356, 348 - boatBob, -1, mut(scene, isSuspect, 'sailboatB') ? pal.altAccent : pal.accent, 0.85);
 
   ctx.fillStyle = '#4b3d33';
   ctx.fillRect(0, 388, PLATE_W, 102);
@@ -298,45 +299,142 @@ function drawHarborAndRooftops(ctx, scene, isSuspect) {
   }
 }
 
-function drawThemedWorld(ctx, scene, isSuspect, animTime) {
+/**
+ * Renders Worlds III-X with unmistakable bespoke themes (Glasshouse, Night Market,
+ * Winter Village, Coral Reef, Alchemist Sanctum, Skyport, Mushroom Hollow, Observatory).
+ */
+function drawBespokeWorld(ctx, scene, isSuspect, animTime) {
   const { act, palette: pal } = scene;
-  const topGrad = ctx.createLinearGradient(0, 0, 0, 300);
-  topGrad.addColorStop(0, pal.skyTop);
-  topGrad.addColorStop(1, pal.skyBot);
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, PLATE_W, 300);
+  const id = act.id;
 
-  ctx.fillStyle = '#fef3c7';
+  // Theme-specific sky & ground
+  const themes = {
+    glasshouse: { skyA: '#38bdf8', skyB: '#d8f3dc', ground: '#8c7258', mid: '#2d6a4f' },
+    nightmarket: { skyA: '#1e1b4b', skyB: '#9d174d', ground: '#3b2c2a', mid: '#7c2d12' },
+    winter: { skyA: '#1e3a5f', skyB: '#bae6fd', ground: '#e2e8f0', mid: '#cbd5e1' },
+    reef: { skyA: '#0284c7', skyB: '#083344', ground: '#c2a878', mid: '#0e7490' },
+    apothecary: { skyA: '#2e1065', skyB: '#581c87', ground: '#4a3525', mid: '#3b2147' },
+    skyport: { skyA: '#312e81', skyB: '#fb923c', ground: '#4a3228', mid: '#6e4a3a' },
+    mushroom: { skyA: '#064e3b', skyB: '#34d399', ground: '#3f6212', mid: '#14532d' },
+    observatory: { skyA: '#090d24', skyB: '#1e293b', ground: '#273043', mid: '#1e293b' },
+  };
+  const t = themes[id] || themes.observatory;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, 310);
+  sky.addColorStop(0, t.skyA);
+  sky.addColorStop(1, t.skyB);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, PLATE_W, 310);
+
+  // Stars / snow / bubbles
+  ctx.fillStyle = id === 'winter' ? '#ffffff' : '#fef3c7';
   for (const s of scene.stars) {
-    ctx.globalAlpha = s.a * (0.6 + 0.4 * Math.sin(animTime * 2));
+    ctx.globalAlpha = s.a * (0.65 + 0.35 * Math.sin(animTime * 2));
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
 
-  if (act.id === 'glasshouse') {
+  // World-specific mid-ground architecture
+  if (id === 'glasshouse') {
     ctx.strokeStyle = '#1b4332';
     ctx.lineWidth = 3;
     for (let x = 0; x <= PLATE_W; x += 93) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, 285);
+      ctx.lineTo(x, 290);
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(280, 260, 240, Math.PI, 0);
+    ctx.arc(280, 270, 240, Math.PI, 0);
     ctx.stroke();
+    ctx.fillStyle = '#2d6a4f';
+    for (let x = 20; x < PLATE_W; x += 44) {
+      ctx.beginPath();
+      ctx.arc(x, 292, 28, Math.PI, 0);
+      ctx.fill();
+    }
+  } else if (id === 'nightmarket') {
+    for (let x = 28; x < PLATE_W - 80; x += 130) {
+      drawDetailedTownhouse(ctx, { x, y: 185, w: 110, h: 115, wall: '#7c2d12', roof: '#1e1b4b', litRows: 3, awningColor: '#e11d48' });
+    }
+    // Strung red paper lanterns
+    for (let x = 45; x < PLATE_W - 20; x += 58) {
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.ellipse(x, 128 + Math.sin(x) * 8, 9, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (id === 'winter') {
+    for (let x = 24; x < PLATE_W - 60; x += 132) {
+      drawDetailedTownhouse(ctx, { x, y: 196, w: 112, h: 106, wall: '#64748b', roof: '#f8fafc', litRows: 3, chimneySmoke: true });
+    }
+    // Pine trees
+    for (const px of [158, 296, 434]) {
+      ctx.fillStyle = '#14532d';
+      ctx.beginPath();
+      ctx.moveTo(px, 210);
+      ctx.lineTo(px + 22, 298);
+      ctx.lineTo(px - 22, 298);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (id === 'reef') {
+    // Temple columns + coral silhouettes
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+    for (const cx of [70, 210, 350, 490]) {
+      ctx.fillRect(cx - 10, 120, 20, 185);
+    }
+    ctx.fillStyle = '#f43f5e';
+    for (const fx of [130, 280, 420]) {
+      ctx.beginPath();
+      ctx.arc(fx, 292, 26, Math.PI, 0);
+      ctx.fill();
+    }
+  } else if (id === 'skyport') {
+    // Moored dirigible in sky
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(280, 118, 95, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(245, 152, 70, 14);
+  } else if (id === 'mushroom') {
+    // Giant spotted toadstool houses
+    for (const [mx, col] of [[115, '#e11d48'], [280, '#f59e0b'], [445, '#8b5cf6']]) {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(mx - 20, 215, 40, 88);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(mx, 215, 46, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mx - 18, 194, 7, 0, Math.PI * 2);
+      ctx.arc(mx + 14, 188, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (id === 'observatory') {
+    drawObservatoryDome(ctx, 180, 210, 1);
+    drawObservatoryDome(ctx, 380, 210, -1);
+  } else {
+    // Apothecary shelves
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(30, 145, PLATE_W - 60, 10);
+    ctx.fillRect(30, 225, PLATE_W - 60, 10);
   }
 
-  ctx.fillStyle = '#3b2c20';
-  ctx.fillRect(0, 285, PLATE_W, 205);
+  // Ground / terrace
+  ctx.fillStyle = t.ground;
+  ctx.fillRect(0, 295, PLATE_W, 195);
   ctx.fillStyle = act.trim;
   ctx.globalAlpha = 0.4;
-  ctx.fillRect(0, 285, PLATE_W, 4);
+  ctx.fillRect(0, 295, PLATE_W, 4);
   ctx.globalAlpha = 1;
 
-  const slots = getWorldSlots(act.id, mulberry32(scene.seed));
+  // Curated interactive difference anchors
+  const slots = getWorldSlots(id, mulberry32(scene.seed));
   slots.forEach((slot, idx) => {
     const m = mut(scene, isSuspect, slot.slotId);
     const col = m?.category === 'color' ? pal.altAccent : (idx % 2 === 0 ? pal.accent : act.trim);
@@ -351,7 +449,7 @@ function drawThemedWorld(ctx, scene, isSuspect, animTime) {
     ctx.scale(flip, 1);
 
     if (idx === 0) {
-      drawMoon(ctx, 0, 0, shp === 1, pal.skyTop);
+      drawMoon(ctx, 0, 0, shp === 1, t.skyA);
     } else if (idx < 4) {
       drawFluffyCloud(ctx, 0, 0, col);
       if (!hide) {
@@ -360,47 +458,26 @@ function drawThemedWorld(ctx, scene, isSuspect, animTime) {
         ctx.arc(0, -14, 4, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (idx < 7) {
-      ctx.fillStyle = col;
-      ctx.strokeStyle = '#1e1b18';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 4, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(-5, -24, 10, 10);
-      ctx.strokeRect(-5, -24, 10, 10);
-      for (let k = 0; k < cnt; k++) {
-        ctx.beginPath();
-        ctx.arc(-8 + k * 6, 4, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
     } else {
-      ctx.fillStyle = '#78350f';
+      ctx.fillStyle = col;
       ctx.strokeStyle = '#1e1b18';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(-13, 4);
-      ctx.lineTo(13, 4);
-      ctx.lineTo(9, 24);
-      ctx.lineTo(-9, 24);
-      ctx.closePath();
+      if (shp === 0) ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      else ctx.roundRect(-15, -15, 30, 30, 6);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = col;
-      for (let k = 0; k < cnt + 1; k++) {
-        const a = (k / (cnt + 1)) * Math.PI * 2;
+      ctx.fillStyle = '#fef3c7';
+      for (let k = 0; k < cnt; k++) {
         ctx.beginPath();
-        if (shp === 0) ctx.arc(Math.cos(a) * 10, -10 + Math.sin(a) * 8, 5, 0, Math.PI * 2);
-        else ctx.ellipse(Math.cos(a) * 10, -10 + Math.sin(a) * 8, 6.5, 3.5, a, 0, Math.PI * 2);
+        ctx.arc(-8 + k * 6, 0, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
       if (!hide) {
-        ctx.fillStyle = '#fde68a';
+        ctx.fillStyle = '#fbbf24';
         ctx.beginPath();
-        ctx.arc(0, -10, 4.5, 0, Math.PI * 2);
+        ctx.arc(12, -12, 4.5, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -410,7 +487,7 @@ function drawThemedWorld(ctx, scene, isSuspect, animTime) {
       ctx.strokeStyle = '#1e1b18';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(20, -16, 6, 0, Math.PI * 2);
+      ctx.arc(18, -14, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

@@ -80,6 +80,16 @@ export class GameRenderer {
     }
 
     for (const m of state.misses) this.drawMissRipple(ctx, m.x, m.y, m.age);
+    for (const p of state.particles || []) {
+      const a = 1 - p.age / p.life;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.8 * a + 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     for (const c of state.callouts) this.drawCallout(ctx, c);
 
     if (state.loupeActive && state.pointer.insidePlate) {

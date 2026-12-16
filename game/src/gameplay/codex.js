@@ -16,7 +16,7 @@ export function renderGalleryCanvas(ctx, W, H) {
 
   ctx.font = '600 13px system-ui, sans-serif';
   ctx.fillStyle = '#f4ead2';
-  ctx.fillText('120 PAINTINGS · 10 WORLDS · 1,104 DIFFERENCES · 16 FORGERY KINDS', 330, 38);
+  ctx.fillText('120 PAINTINGS · 10 WORLDS · 1,104 DIFFERENCES · 16 FORGERY KINDS', 360, 38);
 
   const off = document.createElement('canvas');
   off.width = PLATE_W;

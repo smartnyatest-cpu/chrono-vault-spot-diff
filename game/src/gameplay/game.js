@@ -22,6 +22,8 @@ const ui = {
   score: document.getElementById('hud-score'),
   streak: document.getElementById('hud-streak'),
   btnCases: document.getElementById('btn-cases'),
+  btnGallery: document.getElementById('btn-gallery'),
+  btnCodex: document.getElementById('btn-codex'),
   btnCloseCases: document.getElementById('btn-close-cases'),
   btnLoupe: document.getElementById('btn-loupe'),
   btnUv: document.getElementById('btn-uv'),
@@ -46,6 +48,8 @@ const state = {
   hintTarget: null,
   misses: [],
   callouts: [],
+  particles: [],
+  shake: 0,
   pointer: { x: 0, y: 0, insidePlate: false, plate: 'right', localX: 0, localY: 0 },
   swabY: 0,
   swabTimer: 18,
@@ -147,6 +151,15 @@ function handlePlateClick(x, y) {
       text: `+${pts} · ${matched.label}`,
       age: 0,
     });
+    // Spawn golden celebration particles on both plates
+    for (const px of [LEFT_RECT.x + matched.x, RIGHT_RECT.x + matched.x]) {
+      const py = LEFT_RECT.y + matched.y;
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const spd = 45 + (k % 3) * 32;
+        state.particles.push({ x: px, y: py, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, age: 0, life: 0.55 });
+      }
+    }
     sound.playFind(state.streak);
 
     if (state.scene.differences.every((d) => d.found || d.cleaned)) {
@@ -158,6 +171,7 @@ function handlePlateClick(x, y) {
   } else {
     state.streak = 1;
     state.timeLeft = Math.max(0, state.timeLeft - 3);
+    state.shake = 0.25;
     state.misses.push({ x, y, age: 0 });
     sound.playMiss();
     if (state.timeLeft <= 0) state.phase = 'timeout';
@@ -250,6 +264,8 @@ ui.btnLoupe.addEventListener('click', toggleLoupe);
 if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
 ui.btnHint.addEventListener('click', triggerHint);
 ui.btnCases.addEventListener('click', openCasesModal);
+if (ui.btnGallery) ui.btnGallery.addEventListener('click', () => { state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery'; });
+if (ui.btnCodex) ui.btnCodex.addEventListener('click', () => { state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex'; });
 ui.btnCloseCases.addEventListener('click', () => ui.casesModal.classList.add('hidden'));
 ui.btnAudio.addEventListener('click', () => {
   const muted = sound.toggleMute();
@@ -257,7 +273,10 @@ ui.btnAudio.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (ev) => {
-  if (ev.key === 'h' || ev.key === 'H') triggerHint();
+  if (ev.key === 'Escape') state.viewMode = 'play';
+  else if (ev.key === 'g' || ev.key === 'G') state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery';
+  else if (ev.key === 'c' || ev.key === 'C') state.viewMode = state.viewMode === 'codex' ? 'play' : 'codex';
+  else if (ev.key === 'h' || ev.key === 'H') triggerHint();
   else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
   else if (ev.key === 'l' || ev.key === 'L') toggleLoupe();
   else if (ev.key === 'm' || ev.key === 'M') {
@@ -362,6 +381,14 @@ function loop(now) {
 
   for (const c of state.callouts) c.age += dt;
   state.callouts = state.callouts.filter((c) => c.age < 1.4);
+
+  for (const p of state.particles) {
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+  state.particles = state.particles.filter((p) => p.age < p.life);
+  state.shake = Math.max(0, state.shake - dt);
 
   renderer.render(state, state.frozen ? 1.2 : now / 1000);
   requestAnimationFrame(loop);
