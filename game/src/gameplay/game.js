@@ -30,6 +30,7 @@ const ui = {
   btnCloseCases: document.getElementById('btn-close-cases'),
   btnRotL: document.getElementById('btn-rot-l'),
   btnRotR: document.getElementById('btn-rot-r'),
+  btnSky: document.getElementById('btn-sky'),
   btnXray: document.getElementById('btn-xray'),
   btnUv: document.getElementById('btn-uv'),
   btnHint: document.getElementById('btn-hint'),
@@ -49,6 +50,7 @@ const state = {
   streak: 1,
   timeLeft: 135,
   turntableYaw: 0.42,
+  skyPreset: null, // null (world default) | 'daylight' | 'sunset' | 'night'
   xrayActive: false,
   uvTarget: null,
   hintTarget: null,
@@ -276,6 +278,10 @@ overlayCanvas.addEventListener('click', (ev) => {
 
 if (ui.btnRotL) ui.btnRotL.addEventListener('click', () => { state.turntableYaw -= 0.45; });
 if (ui.btnRotR) ui.btnRotR.addEventListener('click', () => { state.turntableYaw += 0.45; });
+if (ui.btnSky) ui.btnSky.addEventListener('click', () => {
+  const order = [null, 'daylight', 'sunset', 'night'];
+  state.skyPreset = order[(order.indexOf(state.skyPreset) + 1) % order.length];
+});
 if (ui.btnXray) ui.btnXray.addEventListener('click', () => { state.xrayActive = !state.xrayActive; syncHud(); });
 if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
 ui.btnHint.addEventListener('click', triggerHint);
@@ -290,6 +296,9 @@ ui.btnAudio.addEventListener('click', () => {
 
 window.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') state.viewMode = 'play';
+  else if (ev.key === '1') state.skyPreset = 'daylight';
+  else if (ev.key === '2') state.skyPreset = 'sunset';
+  else if (ev.key === '3') state.skyPreset = 'night';
   else if (ev.key === 'q' || ev.key === 'Q') state.turntableYaw -= 0.35;
   else if (ev.key === 'e' || ev.key === 'E') state.turntableYaw += 0.35;
   else if (ev.key === 'g' || ev.key === 'G') state.viewMode = state.viewMode === 'gallery' ? 'play' : 'gallery';

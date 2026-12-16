@@ -11,6 +11,12 @@ import { buildDioramaGroup } from '../world/dioramaBuilder.js';
 export const LEFT_RECT = { x: 46, y: 42, w: 560, h: 490 };
 export const RIGHT_RECT = { x: 674, y: 42, w: 560, h: 490 };
 
+export const SKY_PRESETS = {
+  daylight: { label: 'Day', sky: 0x3b82f6, hemiSky: 0xe0f2fe, hemiGnd: 0x475569, sunColor: 0xfffbeb, sunInt: 1.45, fog: 0x3b82f6 },
+  sunset: { label: 'Sunset', sky: 0x7c2d12, hemiSky: 0xfdba74, hemiGnd: 0x291d2e, sunColor: 0xfb923c, sunInt: 1.35, fog: 0x7c2d12 },
+  night: { label: 'Night', sky: 0x0f172a, hemiSky: 0x93c5fd, hemiGnd: 0x1e293b, sunColor: 0xfef3c7, sunInt: 1.05, fog: 0x0f172a },
+};
+
 export class Stage3D {
   constructor(webglCanvas, overlayCanvas) {
     this.webglCanvas = webglCanvas;
@@ -35,15 +41,18 @@ export class Stage3D {
 
   createLitScene() {
     const s = new THREE.Scene();
-    s.add(new THREE.HemisphereLight(0xfff5e0, 0x1e293b, 0.85));
+    s.fog = new THREE.FogExp2(0x172554, 0.022);
+    const hemi = new THREE.HemisphereLight(0xfff5e0, 0x1e293b, 0.9);
+    s.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff3d6, 1.35);
     sun.position.set(5, 9, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     s.add(sun);
-    const rim = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.48);
     rim.position.set(-5, 4, -6);
     s.add(rim);
+    s.userData = { hemi, sun };
     return s;
   }
 
@@ -94,17 +103,34 @@ export class Stage3D {
     this.leftGroup.rotation.y = state.turntableYaw;
     this.rightGroup.rotation.y = state.turntableYaw;
 
-    // Update X-Ray wireframe on demand
+    // Animate 3D windmill sails, floating clouds, and rocking boats on both turntables
     for (const grp of [this.leftGroup, this.rightGroup]) {
       grp.traverse((obj) => {
         if (obj.isMesh && obj.material) {
           obj.material.wireframe = Boolean(state.xrayActive);
         }
+        if (obj.name === 'windmillHub') {
+          obj.rotation.z = nowSec * 1.1;
+        } else if (obj.name === 'skyClouds') {
+          obj.position.y = Math.sin(nowSec * 0.9) * 0.08;
+        } else if (obj.userData?.kind === 'boat') {
+          obj.rotation.z = Math.sin(nowSec * 1.7 + obj.position.x) * 0.05;
+        }
       });
     }
 
-    const skyHex = state.scene.act.sky[0];
-    this.renderer.setClearColor(new THREE.Color(skyHex), 1);
+    const preset = state.skyPreset ? SKY_PRESETS[state.skyPreset] : null;
+    for (const sc of [this.leftScene, this.rightScene]) {
+      if (preset && sc.userData.hemi) {
+        sc.userData.hemi.color.setHex(preset.hemiSky);
+        sc.userData.hemi.groundColor.setHex(preset.hemiGnd);
+        sc.userData.sun.color.setHex(preset.sunColor);
+        sc.userData.sun.intensity = preset.sunInt;
+        sc.fog.color.setHex(preset.fog);
+      }
+    }
+    const skyColor = preset ? new THREE.Color(preset.sky) : new THREE.Color(state.scene.act.sky[0]);
+    this.renderer.setClearColor(skyColor, 1);
 
     // Left viewport (WebGL y is bottom-up)
     const webglY = H - (LEFT_RECT.y + LEFT_RECT.h);

@@ -73,6 +73,23 @@ export function buildDioramaGroup(sceneData, isSuspect) {
     root.add(group);
   }
 
+  // Atmospheric 3D floating clouds & sun/moon orb above the village
+  const cloudGroup = new THREE.Group();
+  cloudGroup.name = 'skyClouds';
+  const cloudMat = getMat('#f8fafc', { rough: 0.9, opacity: 0.9 });
+  for (const [cx, cy, cz, sc] of [[-2.1, 2.55, -1.2, 0.45], [2.2, 2.75, -0.8, 0.52], [0.2, 2.95, -2.0, 0.4]]) {
+    const c = new THREE.Group();
+    for (const [ox, oy, r] of [[-0.35, 0, 0.28], [0, 0.12, 0.36], [0.36, 0, 0.26]]) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 10), cloudMat);
+      puff.position.set(ox, oy, 0);
+      c.add(puff);
+    }
+    c.position.set(cx, cy, cz);
+    c.scale.setScalar(sc);
+    cloudGroup.add(c);
+  }
+  root.add(cloudGroup);
+
   return root;
 }
 
@@ -142,6 +159,7 @@ function buildPropMesh(prop, isSuspect) {
       g.add(cap);
       if (!omitTop) {
         const hub = new THREE.Group();
+        hub.name = 'windmillHub';
         hub.position.set(0, 1.0, 0.28);
         for (let i = 0; i < 4; i++) {
           const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.72, 0.04), darkMat);
@@ -249,5 +267,6 @@ function buildPropMesh(prop, isSuspect) {
   const s = prop.scale * (cat === 'size' ? 1.32 : 1);
   g.scale.set(s, s * (cat === 'stretch' ? 1.42 : 1), s);
   g.userData.prop = prop;
+  g.userData.kind = prop.kind;
   return g;
 }

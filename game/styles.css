@@ -66,12 +66,17 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--brass);
+  white-space: nowrap;
 }
 
 #hud-case {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--parchment);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
 }
 
 .pip-track {
@@ -138,6 +143,7 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--parchment);
   background: linear-gradient(180deg, #2d251b 0%, #1d1811 100%);
   border: 1px solid rgba(212, 168, 83, 0.45);

@@ -25,14 +25,14 @@ const PROP_TEMPLATES = [
 ];
 
 const PALETTES = [
-  ['#e11d48', '#10b981'],
-  ['#2563eb', '#f59e0b'],
-  ['#9333ea', '#06b6d4'],
-  ['#ea580c', '#8b5cf6'],
-  ['#eab308', '#ec4899'],
+  ['#e07a5f', '#2ec4b6'],
+  ['#3d5a80', '#f4a261'],
+  ['#e76f51', '#38bdf8'],
+  ['#9b5de5', '#00bbf9'],
+  ['#f59e0b', '#ec4899'],
 ];
 
-// 14 curated 3D turntable ring positions (front, sides, and round the back!)
+// 18 curated 3D turntable positions (inner, mid, outer rim, front, sides, and back)
 const TURNTABLE_SLOTS = [
   { x: 0, y: 0, z: 0.2, zone: 'center' },
   { x: -1.75, y: 0, z: 1.45, zone: 'front' },
@@ -48,6 +48,10 @@ const TURNTABLE_SLOTS = [
   { x: -1.05, y: 0, z: -1.05, zone: 'back' },
   { x: 1.0, y: 0, z: -1.05, zone: 'back' },
   { x: 2.1, y: 0, z: -0.75, zone: 'back' },
+  { x: -2.1, y: 0, z: -0.8, zone: 'back' },
+  { x: -0.85, y: 0, z: 2.35, zone: 'front' },
+  { x: 0.9, y: 0, z: 2.35, zone: 'front' },
+  { x: -2.25, y: 0, z: 1.15, zone: 'side' },
 ];
 
 export function generate3dCase(worldIdx, modelIdx) {
@@ -58,7 +62,7 @@ export function generate3dCase(worldIdx, modelIdx) {
 
   const worldKinds = getWorldPropMix(world.id);
   const slots = shuffle(rng, TURNTABLE_SLOTS);
-  const propCount = 13;
+  const propCount = 17;
   const diffCount = Math.min(world.diffCount, propCount - 2);
 
   const props = [];
