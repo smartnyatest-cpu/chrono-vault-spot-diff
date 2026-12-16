@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { buildDioramaGroup, disposeGroup } from '../world/dioramaBuilder.js';
+import { buildHorizonRing, getSkyTexture } from '../world/skyBackdrop3d.js';
 import { drawCenterCandle, drawRiftBadge, drawRotationDial } from './candleTimer.js';
 import { drawDossierStrip, drawEndOverlay } from './dossierStrip.js';
 import {
@@ -13,6 +14,7 @@ import {
   drawFrame,
   drawHintReticle,
   drawMissRipple,
+  drawOpticalLoupe,
   drawTwinCursor,
   drawUvReveal,
 } from './overlayMarkers.js';
@@ -95,10 +97,14 @@ export class Stage3D {
   loadDiorama(sceneData) {
     if (this.leftGroup) { this.leftScene.remove(this.leftGroup); disposeGroup(this.leftGroup); }
     if (this.rightGroup) { this.rightScene.remove(this.rightGroup); disposeGroup(this.rightGroup); }
+    if (this.leftHorizon) { this.leftScene.remove(this.leftHorizon); disposeGroup(this.leftHorizon); }
+    if (this.rightHorizon) { this.rightScene.remove(this.rightHorizon); disposeGroup(this.rightHorizon); }
     this.leftGroup = buildDioramaGroup(sceneData, false);
     this.rightGroup = buildDioramaGroup(sceneData, true);
-    this.leftScene.add(this.leftGroup);
-    this.rightScene.add(this.rightGroup);
+    this.leftHorizon = buildHorizonRing(sceneData.act.id);
+    this.rightHorizon = buildHorizonRing(sceneData.act.id);
+    this.leftScene.add(this.leftGroup, this.leftHorizon);
+    this.rightScene.add(this.rightGroup, this.rightHorizon);
     this.lastXrayApplied = false;
   }
 
@@ -191,7 +197,14 @@ export class Stage3D {
     }
 
     const preset = state.skyPreset ? SKY_PRESETS[state.skyPreset] : null;
+    const skyTex = getSkyTexture(state.scene.act.id, state.skyPreset);
+    const elapsedRatio = 1 - Math.max(0, Math.min(1, state.timeLeft / state.scene.timeLimit));
+    const daySun = new THREE.Color(0xfff3d6);
+    const duskSun = new THREE.Color(0xfb923c);
+    const dynSunColor = daySun.clone().lerp(duskSun, elapsedRatio * 0.75);
+
     for (const sc of [this.leftScene, this.rightScene]) {
+      if (skyTex) sc.background = skyTex;
       if (preset && sc.userData.hemi) {
         sc.userData.hemi.color.setHex(preset.hemiSky);
         sc.userData.hemi.groundColor.setHex(preset.hemiGnd);
@@ -201,8 +214,9 @@ export class Stage3D {
       } else if (!preset && sc.userData.hemi) {
         sc.userData.hemi.color.setHex(0xfff5e0);
         sc.userData.hemi.groundColor.setHex(0x1e293b);
-        sc.userData.sun.color.setHex(0xfff3d6);
-        sc.userData.sun.intensity = 1.55;
+        sc.userData.sun.color.copy(dynSunColor);
+        sc.userData.sun.position.set(5 - elapsedRatio * 8.5, 9 - elapsedRatio * 4.0, 6 - elapsedRatio * 1.8);
+        sc.userData.sun.intensity = 1.55 - elapsedRatio * 0.25;
         sc.fog.color.set(state.scene.act.sky[0]);
       }
     }
@@ -222,6 +236,13 @@ export class Stage3D {
     this.renderer.setViewport(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
     this.renderer.setScissor(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
     this.renderer.render(this.rightScene, this.camera);
+
+    // Synchronous 2.5x Dual Optical Loupe rendered right after WebGL pass
+    const loupeRel = state.loupeRel || state.hoverRel;
+    if (state.loupeActive && loupeRel && state.phase === 'play') {
+      drawOpticalLoupe(ctx, this.webglCanvas, LEFT_RECT.x + loupeRel.u * LEFT_RECT.w, LEFT_RECT.y + loupeRel.v * LEFT_RECT.h);
+      drawOpticalLoupe(ctx, this.webglCanvas, RIGHT_RECT.x + loupeRel.u * RIGHT_RECT.w, RIGHT_RECT.y + loupeRel.v * RIGHT_RECT.h);
+    }
 
     drawFrame(ctx, LEFT_RECT, 'ERA I · ORIGINAL TIMELINE', state.scene.act.trim);
     drawFrame(ctx, RIGHT_RECT, 'ERA II · CHRONO-RIFT SWEEPS GROUND', state.scene.act.trim);

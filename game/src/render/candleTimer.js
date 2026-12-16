@@ -40,15 +40,38 @@ export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
   const candleH = 350 * ratio;
   const baseY = topY + 490 - 20;
   const flameY = baseY - candleH;
-  ctx.fillStyle = '#b6893a';
+  // Ornate brass candleholder dish
+  ctx.fillStyle = '#9a722c';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 4, 16, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY + 5, 19, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#d4a853';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2, 14, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Candle shaft + wax drip details
   ctx.fillStyle = '#f6ebd4';
   ctx.beginPath();
   ctx.roundRect(cx - 6, flameY, 12, candleH, 3);
   ctx.fill();
+  ctx.fillStyle = '#e7d8b9';
+  ctx.beginPath();
+  ctx.roundRect(cx - 6, flameY + 4, 3.5, Math.min(26, candleH * 0.25), 2);
+  ctx.roundRect(cx + 2.5, flameY + 2, 3.5, Math.min(18, candleH * 0.18), 2);
+  ctx.fill();
+
+  // Warm radial flame halo
   const flicker = Math.sin(nowSec * 14) * 1.4;
+  const halo = ctx.createRadialGradient(cx, flameY - 10, 2, cx, flameY - 10, 28);
+  halo.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+  halo.addColorStop(0.5, 'rgba(245, 158, 11, 0.18)');
+  halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, flameY - 10, 28, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
   ctx.ellipse(cx + flicker * 0.4, flameY - 11, 5, 9, 0, 0, Math.PI * 2);

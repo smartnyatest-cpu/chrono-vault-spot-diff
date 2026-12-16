@@ -26,12 +26,19 @@ export function drawTwinCursor(ctx, x, y) {
 
 export function drawFrame(ctx, rect, label, trim) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(212, 168, 83, 0.78)';
-  ctx.lineWidth = 2;
+  // Outer brass museum bevel
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.85)';
+  ctx.lineWidth = 2.4;
   ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
-  const cs = 14;
+  // Inner hairline filigree bevel
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rect.x + 5, rect.y + 5, rect.w - 10, rect.h - 10);
+
+  // Ornate corner filigree brackets + brass rivets
+  const cs = 16;
   ctx.strokeStyle = trim;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.8;
   for (const [cx, cy, sx, sy] of [
     [rect.x, rect.y, 1, 1],
     [rect.x + rect.w, rect.y, -1, 1],
@@ -43,11 +50,83 @@ export function drawFrame(ctx, rect, label, trim) {
     ctx.lineTo(cx, cy);
     ctx.lineTo(cx + sx * cs, cy);
     ctx.stroke();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(cx + sx * 8, cy + sy * 8, 2.2, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = 'rgba(244, 234, 210, 0.85)';
+
+  // Styled ribbon header pill
+  ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
+  const tw = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(24, 19, 12, 0.92)';
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.65)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(rect.x + 8, rect.y - 23, tw, 18, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#f4ead2';
   ctx.textAlign = 'left';
-  ctx.fillText(label, rect.x + 2, rect.y - 11);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, rect.x + 17, rect.y - 13.5);
+  ctx.restore();
+}
+
+export function drawOpticalLoupe(ctx, webglCanvas, x, y, label = '2.5× LOUPE') {
+  const r = 52;
+  const zoom = 2.5;
+  const scaleX = webglCanvas.width / ctx.canvas.width;
+  const scaleY = webglCanvas.height / ctx.canvas.height;
+  const sw = (r * 2 * scaleX) / zoom;
+  const sh = (r * 2 * scaleY) / zoom;
+  const sx = Math.max(0, Math.min(webglCanvas.width - sw, x * scaleX - sw / 2));
+  const sy = Math.max(0, Math.min(webglCanvas.height - sh, y * scaleY - sh / 2));
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(webglCanvas, sx, sy, sw, sh, x - r, y - r, r * 2, r * 2);
+
+  // Subtle glass reflection
+  const glass = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 4, x, y, r);
+  glass.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  glass.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
+  ctx.fillStyle = glass;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+
+  // Ornate brass loupe rim + crosshair + tag
+  ctx.save();
+  ctx.strokeStyle = '#d4a853';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y);
+  ctx.lineTo(x + 10, y);
+  ctx.moveTo(x, y - 10);
+  ctx.lineTo(x, y + 10);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(20, 16, 10, 0.92)';
+  ctx.strokeStyle = '#d4a853';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(x - 34, y - r - 18, 68, 15, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '700 8.5px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x, y - r - 10);
   ctx.restore();
 }
 

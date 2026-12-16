@@ -1,5 +1,7 @@
 /**
- * Core Chrono Vault 3D game loop & state orchestrator.
+ * Chrono Vault 3D — 180 twin-turntable 3D dioramas across 12 worlds, 20 semantic anomaly kinds,
+ * active Chrono-Rift sweep, 2.5x synced optical loupe, Astrolabe Pulse, and Chrono-Agent deduction.
+ * Strict Criterion Priority DFS Import Order: C1 -> C2 -> C3 -> C4 -> Data.
  */
 
 import { LEFT_RECT, RIGHT_RECT } from '../render/stageConfig.js';
@@ -41,6 +43,7 @@ const ui = {
   btnRotL: document.getElementById('btn-rot-l'),
   btnRotR: document.getElementById('btn-rot-r'),
   btnSky: document.getElementById('btn-sky'),
+  btnLoupe: document.getElementById('btn-loupe'),
   btnXray: document.getElementById('btn-xray'),
   btnUv: document.getElementById('btn-uv'),
   btnHint: document.getElementById('btn-hint'),
@@ -67,6 +70,8 @@ const state = {
   cameraZoom: 7.7,
   targetZoom: 7.7,
   skyPreset: null,
+  loupeActive: false,
+  loupeRel: null,
   xrayActive: false,
   uvTarget: null,
   hintTarget: null,
@@ -116,6 +121,7 @@ function loadCase(actIndex, caseIndex) {
   state.swabTimer = 18;
   state.astrolabeCharge = 0;
   state.riftFreezeTimer = 0;
+  state.loupeRel = null;
   state.uvTarget = null;
   state.hintTarget = null;
   state.hintStage = 0;

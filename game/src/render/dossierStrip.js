@@ -11,12 +11,23 @@ export function drawDossierStrip(ctx, state) {
   const h = 114;
   ctx.save();
   ctx.fillStyle = 'rgba(20, 17, 12, 0.94)';
-  ctx.strokeStyle = 'rgba(212, 168, 83, 0.38)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.55)';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.roundRect(46, y, 1188, h, 10);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(50, y + 4, 1180, h - 8, 7);
+  ctx.stroke();
+  ctx.fillStyle = '#d4a853';
+  for (const [rx, ry] of [[56, y + 10], [1224, y + 10], [56, y + h - 10], [1224, y + h - 10]]) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const foundList = state.scene.differences.filter((d) => d.found);
   const foundLogs = foundList.slice(-3).map((d) => `(${d.num}) ${d.logText}`).join('   ·   ');

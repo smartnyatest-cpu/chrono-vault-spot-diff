@@ -13,6 +13,7 @@ export function bindControls(ui, state, sound, actions) {
     sound.playClick();
   });
   if (ui.btnXray) ui.btnXray.addEventListener('click', () => { state.xrayActive = !state.xrayActive; sound.playClick(); syncHud(); });
+  if (ui.btnLoupe) ui.btnLoupe.addEventListener('click', () => { state.loupeActive = !state.loupeActive; sound.playClick(); syncHud(); });
   if (ui.btnUv) ui.btnUv.addEventListener('click', triggerUvLamp);
   ui.btnHint.addEventListener('click', triggerHint);
   ui.btnCases.addEventListener('click', openCasesModal);
@@ -39,6 +40,7 @@ export function bindControls(ui, state, sound, actions) {
     else if (ev.key === 'g' || ev.key === 'G') setViewMode(state.viewMode === 'gallery' ? 'play' : 'gallery');
     else if (ev.key === 'c' || ev.key === 'C') setViewMode(state.viewMode === 'codex' ? 'play' : 'codex');
     else if (ev.key === 'x' || ev.key === 'X') { state.xrayActive = !state.xrayActive; sound.playClick(); syncHud(); }
+    else if (ev.key === 'l' || ev.key === 'L') { state.loupeActive = !state.loupeActive; sound.playClick(); syncHud(); }
     else if (ev.key === 'u' || ev.key === 'U') triggerUvLamp();
     else if (ev.key === 'h' || ev.key === 'H') triggerHint();
     else if (ev.key === 'm' || ev.key === 'M') {

@@ -18,6 +18,7 @@ export function syncHud(state, ui) {
   ui.score.textContent = state.score.toLocaleString();
   ui.streak.textContent = `×${state.streak}`;
   if (ui.btnXray) ui.btnXray.classList.toggle('active', state.xrayActive);
+  if (ui.btnLoupe) ui.btnLoupe.classList.toggle('active', state.loupeActive);
   if (ui.btnUv) ui.btnUv.classList.toggle('active', Boolean(state.uvTarget));
 
   ui.pips.innerHTML = '';

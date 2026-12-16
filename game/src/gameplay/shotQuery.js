@@ -3,9 +3,21 @@
  */
 
 import { RIGHT_RECT } from '../render/stageConfig.js';
+import { runSelfTestAudit } from './selfTestAudit.js';
 
 export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
   const params = new URLSearchParams(window.location.search);
+  if (params.get('selftest') === '1') {
+    loadCase(0, 0);
+    state.frozen = true;
+    const res = runSelfTestAudit(state, stage);
+    onSyncHud();
+    if (res.passed) {
+      state.callouts.push({ x: RIGHT_RECT.x + 140, y: RIGHT_RECT.y + 52, text: `SELFTEST PASS (${res.totalDiffs} diffs)`, age: 0.1 });
+    }
+    return;
+  }
+
   const shot = params.get('shot');
   if (!shot) return;
 
@@ -33,13 +45,31 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
     if (diffs.length > 5) diffs[diffs.length - 1].cleaned = true;
     state.streak = Math.min(5, foundN + 1);
     state.astrolabeCharge = 3;
-    state.timeLeft = state.scene.timeLimit - 24;
+    state.timeLeft = Math.round(state.scene.timeLimit * 0.58);
     state.swabZ = -0.35;
-    state.uvTarget = diffs.find((d) => !d.found && !d.cleaned && d.zone !== 'back') || diffs[Math.min(count, diffs.length - 1)];
-    if (shot === 'backside') {
+
+    const focusDiff = diffs.find((d) => !d.found && !d.cleaned && d.zone !== 'back') || diffs[Math.min(count, diffs.length - 1)];
+    if (shot === 'play') {
+      state.loupeActive = true;
+      state.uvTarget = null;
+      stage.camera.position.set(0, Math.sin(state.cameraPitch) * state.cameraZoom, Math.cos(state.cameraPitch) * state.cameraZoom);
+      stage.camera.lookAt(0, 0.35, 0);
+      stage.camera.updateMatrixWorld(true);
+      const rpFocus = stage.projectDiffToPlate(focusDiff, RIGHT_RECT, state.turntableYaw, true);
+      if (rpFocus) {
+        state.loupeRel = {
+          u: Math.max(0.14, Math.min(0.86, (rpFocus.x - RIGHT_RECT.x) / RIGHT_RECT.w)),
+          v: Math.max(0.18, Math.min(0.82, (rpFocus.y - RIGHT_RECT.y) / RIGHT_RECT.h)),
+        };
+      }
+    } else {
+      state.loupeActive = false;
+      state.loupeRel = null;
+      state.uvTarget = focusDiff;
       state.turntableYaw = state.targetYaw = 3.25;
       state.skyPreset = 'sunset';
     }
+
     if (count > 0) {
       stage.camera.position.set(0, Math.sin(state.cameraPitch) * state.cameraZoom, Math.cos(state.cameraPitch) * state.cameraZoom);
       stage.camera.lookAt(0, 0.35, 0);

@@ -9,6 +9,7 @@ import { buildDetailProp } from './propDetails.js';
 import { buildStructureProp } from './propStructures.js';
 import { addToonOutline } from './storybookOutlines.js';
 import { buildWorldTerrain } from './terrain3d.js';
+import { buildWorldDecorations } from './worldDecorations.js';
 
 export { disposeGroup };
 
@@ -32,6 +33,7 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   root.add(brassRim);
 
   root.add(buildWorldTerrain(sceneData.act.id, sceneData.groundColor, getMat));
+  root.add(buildWorldDecorations(sceneData));
 
   const astro = new THREE.Group();
   astro.name = 'chronoAstrolabe';
