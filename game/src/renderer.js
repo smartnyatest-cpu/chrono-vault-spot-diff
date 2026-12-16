@@ -46,14 +46,21 @@ export class GameRenderer {
     this.drawFramedPlate(ctx, LEFT_RECT, this.leftBuf, 'ORIGINAL PLATE · ARCHIVE', state.scene.act.palette.trim);
     this.drawFramedPlate(ctx, RIGHT_RECT, this.rightBuf, 'SUSPECT PLATE · INSPECT', state.scene.act.palette.trim);
 
-    // Center divider seal
-    this.drawCenterSeal(ctx, W / 2, LEFT_RECT.y + PLATE_H / 2, state.scene);
+    // Center divider burning candle
+    this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
+
+    // Restorer's Swab active adversary on Suspect Plate
+    if (state.swabY > 0 && state.phase === 'play') {
+      this.drawRestorerSwab(ctx, RIGHT_RECT, state.swabY);
+    }
 
     // Markers on BOTH plates
     for (const diff of state.scene.differences) {
       if (diff.found) {
         this.drawFoundMarker(ctx, LEFT_RECT.x + diff.x, LEFT_RECT.y + diff.y, nowSec - diff.foundAt);
         this.drawFoundMarker(ctx, RIGHT_RECT.x + diff.x, RIGHT_RECT.y + diff.y, nowSec - diff.foundAt);
+      } else if (diff.cleaned) {
+        this.drawCleanedMarker(ctx, RIGHT_RECT.x + diff.x, RIGHT_RECT.y + diff.y);
       }
     }
 
@@ -135,28 +142,113 @@ export class GameRenderer {
     ctx.fillText(label, rect.x + 2, rect.y - 11);
   }
 
-  drawCenterSeal(ctx, cx, cy, scene) {
+  drawCenterCandle(ctx, cx, topY, state, nowSec) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(212, 168, 83, 0.25)';
+    const ratio = Math.max(0.08, Math.min(1, state.timeLeft / state.scene.timeLimit));
+    const maxH = 380;
+    const candleH = maxH * ratio;
+    const baseY = topY + PLATE_H - 22;
+    const flameY = baseY - candleH;
+
+    // Brass candlestick base
+    ctx.fillStyle = '#b6893a';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY + 4, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(cx - 10, baseY - 4, 20, 8);
+
+    // Wax pillar
+    const wGrad = ctx.createLinearGradient(cx - 7, 0, cx + 7, 0);
+    wGrad.addColorStop(0, '#c9b796');
+    wGrad.addColorStop(0.5, '#f6ebd4');
+    wGrad.addColorStop(1, '#9e8c6c');
+    ctx.fillStyle = wGrad;
+    ctx.beginPath();
+    ctx.roundRect(cx - 7, flameY, 14, candleH, 3);
+    ctx.fill();
+
+    // Wick & flickering flame
+    ctx.strokeStyle = '#1f160c';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(cx, LEFT_RECT.y + 18);
-    ctx.lineTo(cx, LEFT_RECT.y + PLATE_H - 18);
+    ctx.moveTo(cx, flameY);
+    ctx.lineTo(cx, flameY - 7);
     ctx.stroke();
 
+    const flicker = Math.sin(nowSec * 14) * 1.4;
+    const glow = ctx.createRadialGradient(cx, flameY - 12, 2, cx, flameY - 12, 28);
+    glow.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+    glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, flameY - 12, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.ellipse(cx + flicker * 0.4, flameY - 13, 5, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.ellipse(cx + flicker * 0.3, flameY - 11, 2.5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Act Roman badge at bottom
     ctx.fillStyle = '#1b1610';
     ctx.strokeStyle = '#d4a853';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+    ctx.arc(cx, topY + 24, 15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
     ctx.fillStyle = '#f4ead2';
-    ctx.font = 'bold 12px Georgia, serif';
+    ctx.font = 'bold 11px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(scene.act.roman, cx, cy + 1);
+    ctx.fillText(state.scene.act.roman, cx, topY + 25);
+    ctx.restore();
+  }
+
+  drawRestorerSwab(ctx, rect, swabY) {
+    ctx.save();
+    const y = rect.y + Math.min(rect.h, swabY);
+    // Subtle translucent wash above swab line
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+    ctx.fillRect(rect.x, rect.y, rect.w, y - rect.y);
+
+    // Brass swab bar
+    const grad = ctx.createLinearGradient(rect.x, y - 4, rect.x, y + 4);
+    grad.addColorStop(0, 'rgba(251, 191, 36, 0.25)');
+    grad.addColorStop(0.5, '#fbbf24');
+    grad.addColorStop(1, 'rgba(251, 191, 36, 0.25)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(rect.x, y - 2, rect.w, 4);
+
+    // Pill label on swab
+    ctx.fillStyle = 'rgba(28, 22, 14, 0.92)';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(rect.x + rect.w - 178, y - 12, 168, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('RESTORER SWAB ACTIVE', rect.x + rect.w - 94, y - 1);
+    ctx.restore();
+  }
+
+  drawCleanedMarker(ctx, x, y) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
   }
 

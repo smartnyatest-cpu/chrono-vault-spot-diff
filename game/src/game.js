@@ -45,6 +45,8 @@ const state = {
   misses: [],
   callouts: [],
   pointer: { x: 0, y: 0, insidePlate: false, plate: 'right', localX: 0, localY: 0 },
+  swabY: 0,
+  swabTimer: 18,
   frozen: false,
 };
 
@@ -56,6 +58,8 @@ function loadCase(actIndex, caseIndex) {
   state.phase = 'play';
   state.streak = 1;
   state.timeLeft = state.scene.timeLimit;
+  state.swabY = 0;
+  state.swabTimer = 18;
   state.hintTarget = null;
   state.misses = [];
   state.callouts = [];
@@ -119,7 +123,7 @@ function handlePlateClick(x, y) {
   let matched = null;
   let bestDist = Infinity;
   for (const diff of state.scene.differences) {
-    if (diff.found) continue;
+    if (diff.found || diff.cleaned) continue;
     const dist = Math.hypot(hit.localX - diff.x, hit.localY - diff.y);
     if (dist <= diff.radius && dist < bestDist) {
       bestDist = dist;
@@ -143,7 +147,7 @@ function handlePlateClick(x, y) {
     });
     sound.playFind(state.streak);
 
-    if (state.scene.differences.every((d) => d.found)) {
+    if (state.scene.differences.every((d) => d.found || d.cleaned)) {
       const timeBonus = Math.round(state.timeLeft * 12);
       state.score += timeBonus + 500;
       state.phase = 'solved';
@@ -293,6 +297,8 @@ function applyShotQuery() {
     }
     state.streak = Math.min(5, foundN + 1);
     state.timeLeft = state.scene.timeLimit - 24;
+    state.swabY = 148;
+    state.swabTimer = 11;
 
     if (shot === 'loupe') {
       const target = diffs[Math.min(foundN, diffs.length - 1)];
@@ -326,8 +332,28 @@ function loop(now) {
 
   if (!state.frozen && state.phase === 'play' && ui.casesModal.classList.contains('hidden')) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
-    if (state.timeLeft <= 0) {
-      state.phase = 'timeout';
+    state.swabTimer -= dt;
+    if (state.swabTimer <= 0) {
+      state.swabY += dt * 28;
+      for (const d of state.scene.differences) {
+        if (!d.found && !d.cleaned && d.y <= state.swabY - 12) {
+          d.cleaned = true;
+          state.callouts.push({
+            x: RIGHT_RECT.x + d.x,
+            y: RIGHT_RECT.y + d.y,
+            text: `WIPED · ${d.label}`,
+            age: 0,
+          });
+          syncHud();
+        }
+      }
+      if (state.swabY >= 490) {
+        state.swabY = 0;
+        state.swabTimer = 18;
+      }
+    }
+    if (state.timeLeft <= 0 || state.scene.differences.every((d) => d.found || d.cleaned)) {
+      state.phase = state.scene.differences.some((d) => d.found) && state.timeLeft > 0 ? 'solved' : 'timeout';
     }
   }
 
