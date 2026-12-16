@@ -67,7 +67,8 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   // Signature 3D Chrono-Astrolabe centerpiece hovering over the diorama
   const astro = new THREE.Group();
   astro.name = 'chronoAstrolabe';
-  astro.position.set(0, 2.25, 0);
+  astro.position.set(0, 2.65, 0);
+  astro.scale.setScalar(0.85);
   const ringMat = getMat('#fbbf24', { emissive: '#b45309', metal: 0.85, rough: 0.2 });
   const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 8, 28), ringMat);
   const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 8, 24), ringMat);

@@ -38,7 +38,7 @@ export function render3dGallery(stage3d, pageOffset = 0) {
 
   ctx.font = '600 12px system-ui, sans-serif';
   ctx.fillStyle = '#f4ead2';
-  ctx.fillText('CLICK ANY DIORAMA TO PLAY · 180 MODELS · 12 WORLDS · PRESS ESC TO RETURN', 350, 36);
+  ctx.fillText('180 MODELS · 12 WORLDS · 1,620+ RIFTS · CLICK ANY DIORAMA TO PLAY', 350, 36);
 
   const renderer = stage3d.renderer;
   const scene = stage3d.createLitScene();

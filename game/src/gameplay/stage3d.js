@@ -30,7 +30,7 @@ const XRAY_MAT = new THREE.MeshStandardMaterial({
 
 export const SKY_PRESETS = {
   daylight: { label: 'Day', sky: 0x3b82f6, hemiSky: 0xe0f2fe, hemiGnd: 0x475569, sunColor: 0xfffbeb, sunInt: 1.45, fog: 0x3b82f6 },
-  sunset: { label: 'Sunset', sky: 0x7c2d12, hemiSky: 0xfdba74, hemiGnd: 0x291d2e, sunColor: 0xfb923c, sunInt: 1.35, fog: 0x7c2d12 },
+  sunset: { label: 'Sunset', sky: 0x9a3412, hemiSky: 0xfed7aa, hemiGnd: 0x3b2334, sunColor: 0xfdba74, sunInt: 1.55, fog: 0x9a3412 },
   night: { label: 'Night', sky: 0x0f172a, hemiSky: 0x93c5fd, hemiGnd: 0x1e293b, sunColor: 0xfef3c7, sunInt: 1.05, fog: 0x0f172a },
 };
 
@@ -201,7 +201,7 @@ export class Stage3D {
           obj.rotation.z = nowSec * 1.1;
         } else if (obj.name === 'chronoAstrolabe') {
           obj.rotation.y = nowSec * 0.6;
-          obj.position.y = 2.25 + Math.sin(nowSec * 1.4) * 0.08;
+          obj.position.y = 2.65 + Math.sin(nowSec * 1.4) * 0.08;
         } else if (obj.name === 'skyClouds') {
           obj.position.y = Math.sin(nowSec * 0.9) * 0.08;
         } else if (obj.name === 'weatherParticles') {
@@ -251,6 +251,7 @@ export class Stage3D {
     // 2D Overlay framing, markers, candle, log, anomaly seals
     this.drawFrame(ctx, LEFT_RECT, 'ERA I · ORIGINAL TIMELINE', state.scene.act.trim);
     this.drawFrame(ctx, RIGHT_RECT, 'ERA II · CHRONO-RIFT SWEEPS GROUND', state.scene.act.trim);
+    this.drawRiftBadge(ctx, RIGHT_RECT, state);
     this.drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman);
     this.drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
 
@@ -396,6 +397,42 @@ export class Stage3D {
     ctx.beginPath();
     ctx.ellipse(cx + flicker * 0.3, flameY - 9, 2.4, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    const secs = Math.max(0, Math.ceil(state.timeLeft));
+    const mm = Math.floor(secs / 60);
+    const ss = String(secs % 60).padStart(2, '0');
+    ctx.fillStyle = 'rgba(20, 16, 10, 0.92)';
+    ctx.strokeStyle = secs <= 25 ? '#fb7185' : '#d4a853';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 22, baseY + 11, 44, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = secs <= 25 ? '#fda4af' : '#fef3c7';
+    ctx.font = '700 10px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${mm}:${ss}`, cx, baseY + 20.5);
+    ctx.restore();
+  }
+
+  drawRiftBadge(ctx, rect, state) {
+    if (state.phase !== 'play') return;
+    ctx.save();
+    const sweeping = state.swabZ > -3.35;
+    const label = sweeping ? 'CHRONO-RIFT · SWEEPING' : `RIFT WAVE IN ${Math.max(1, Math.ceil(state.swabTimer))}s`;
+    ctx.fillStyle = 'rgba(15, 23, 28, 0.88)';
+    ctx.strokeStyle = sweeping ? '#2dd4bf' : 'rgba(212, 168, 83, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(rect.x + rect.w - 178, rect.y + 10, 168, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = sweeping ? '#5eead4' : '#fde68a';
+    ctx.font = '700 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, rect.x + rect.w - 94, rect.y + 21.5);
     ctx.restore();
   }
 
