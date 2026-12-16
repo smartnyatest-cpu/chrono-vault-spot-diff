@@ -96,7 +96,7 @@ function syncHud() {
   const remaining = total - found;
 
   ui.act.textContent = `Wing ${act.roman} · ${act.title}`;
-  ui.caseTitle.textContent = `Diorama ${state.actIndex * DIORAMAS_PER_WORLD + state.caseIndex + 1} of 180 — ${state.scene.title}`;
+  ui.caseTitle.textContent = `#${state.actIndex * DIORAMAS_PER_WORLD + state.caseIndex + 1}/180 · ${state.scene.title.split(' ').slice(0, 3).join(' ')}`;
   ui.found.textContent = String(found);
   ui.total.textContent = String(total);
   ui.remaining.textContent = String(remaining);
@@ -365,7 +365,7 @@ function applyShotQuery() {
     state.uvTarget = diffs[Math.min(foundN + 1, diffs.length - 1)];
     if (shot === 'backside') {
       state.turntableYaw = 3.25;
-      state.xrayActive = true;
+      state.skyPreset = 'sunset';
     }
   }
   syncHud();

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/smartnyatest-cpu/chrono-vault-spot-diff/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 [![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/smartnyatest-cpu/chrono-vault-spot-diff/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 
-**Chrono Vault — Twin Plate Spot the Difference**: 72 procedural storybook dioramas across 6 workshops, Saboteur Signature deduction, Burning Fuse time pressure, 2.4x Magnifier Loupe, and procedural Web Audio SFX.
+**Chrono Vault 3D — 180 Twin-Turntable Dioramas**: 180 procedural Three.js 3D miniature dioramas across 12 distinct worlds (1,620+ differences, 20 semantic forgery kinds), synchronized 360° rotation (`Q/E`), 3D ground-sweeping Restorer Swab, Saboteur Deduction, Ghost X-Ray (`X`), UV Lamp (`U`), and 3 sky lighting presets (`1/2/3`).
 
 ## Run it
 

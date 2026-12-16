@@ -121,11 +121,17 @@ export class Stage3D {
     this.leftGroup.rotation.y = state.turntableYaw;
     this.rightGroup.rotation.y = state.turntableYaw;
 
-    // Animate 3D windmill sails, floating clouds, weather particles, and rocking boats
+    // Animate 3D windmill sails, floating clouds, weather particles, and clean Ghost X-Ray
     for (const grp of [this.leftGroup, this.rightGroup]) {
       grp.traverse((obj) => {
         if (obj.isMesh && obj.material) {
-          obj.material.wireframe = Boolean(state.xrayActive);
+          if (state.xrayActive) {
+            obj.material.transparent = true;
+            obj.material.opacity = 0.34;
+          } else if (obj.material.opacity === 0.34) {
+            obj.material.opacity = 1;
+            obj.material.transparent = false;
+          }
         }
         if (obj.name === 'windmillHub') {
           obj.rotation.z = nowSec * 1.1;
