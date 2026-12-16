@@ -30,37 +30,66 @@ export function drawDossierStrip(ctx, state) {
   }
 
   const foundList = state.scene.differences.filter((d) => d.found);
-  const foundLogs = foundList.slice(-3).map((d) => `(${d.num}) ${d.logText}`).join('   ·   ');
-  ctx.font = '600 11px system-ui, sans-serif';
-  ctx.fillStyle = '#2dd4bf';
+  const unfoundList = state.scene.differences.filter((d) => !d.found && !d.cleaned);
+  const backUnfound = unfoundList.filter((d) => d.zone === 'back').length;
+  const frontUnfound = unfoundList.length - backUnfound;
+
+  // High-contrast Q/E rotation & ROUND THE BACK compass pill on top-right of strip
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(808, y + 8, 404, 24, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '800 11.5px system-ui, sans-serif';
+  ctx.fillStyle = '#fde047';
   ctx.textAlign = 'left';
-  ctx.fillText('TEMPORAL LOG', 66, y + 22);
+  ctx.textBaseline = 'middle';
+  const backLabel = backUnfound > 0
+    ? `Q / E ROTATE 360°  ·  ${backUnfound} ROUND THE BACK  ·  ${frontUnfound} IN FRONT`
+    : `Q / E ROTATE 360°  ·  ALL BACK SLIPS FOUND  ·  ${frontUnfound} IN FRONT`;
+  ctx.fillText(backLabel, 820, y + 20.5);
+
+  const shortLogs = foundList.slice(-3).map((d) => `(${d.num}) ${d.logText.replace(' (round the back)', '')}`);
+  let foundLogs = shortLogs.join('  ·  ');
   ctx.font = 'italic 12px Georgia, serif';
-  ctx.fillStyle = foundLogs ? '#f4ead2' : '#a69982';
-  ctx.fillText(foundLogs || 'Drag or press Q/E to rotate 360° · Scroll/pinch to zoom · Find 3+ rifts to accuse agent', 168, y + 22);
+  while (foundLogs.length > 10 && ctx.measureText(foundLogs).width > 620) {
+    foundLogs = foundLogs.slice(0, -4) + '…';
+  }
+  ctx.font = '800 11px system-ui, sans-serif';
+  ctx.fillStyle = '#93c5fd';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('EVIDENCE LOG', 66, y + 23);
+  ctx.font = 'italic 12px Georgia, serif';
+  ctx.fillStyle = foundLogs ? '#f4ead2' : '#c8bba4';
+  const hidingCue = backUnfound > 0 ? `still hiding — ${backUnfound} round the back` : 'drag or press Q/E to rotate 360°';
+  ctx.fillText(foundLogs || hidingCue, 166, y + 23);
 
   const diffs = state.scene.differences;
-  const cardW = 54;
-  const gap = 8;
+  const gap = 7;
+  const cardW = Math.min(66, Math.floor((726 - (diffs.length - 1) * gap) / Math.max(1, diffs.length)));
   diffs.forEach((d, idx) => {
     const cx = 66 + idx * (cardW + gap);
     const cy = y + 36;
-    ctx.fillStyle = d.found ? 'rgba(251, 191, 36, 0.16)' : d.cleaned ? 'rgba(225, 29, 72, 0.14)' : 'rgba(255, 255, 255, 0.03)';
-    ctx.strokeStyle = d.found ? '#fbbf24' : d.cleaned ? '#e11d48' : 'rgba(212, 168, 83, 0.28)';
-    ctx.lineWidth = 1.4;
+    ctx.fillStyle = d.found ? 'rgba(37, 99, 235, 0.28)' : 'rgba(255, 255, 255, 0.04)';
+    ctx.strokeStyle = d.found ? '#60a5fa' : 'rgba(212, 168, 83, 0.35)';
+    ctx.lineWidth = d.found ? 1.8 : 1.2;
     ctx.beginPath();
     ctx.roundRect(cx, cy, cardW, 64, 7);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = 'bold 14px Georgia, serif';
-    ctx.fillStyle = d.found ? '#fde68a' : d.cleaned ? '#fda4af' : '#7a6030';
-    ctx.fillText(d.cleaned ? '✕' : d.found ? String(d.num) : '?', cx + cardW / 2, cy + 28);
+    ctx.font = 'bold 16px Georgia, serif';
+    ctx.fillStyle = d.found ? '#ffffff' : '#a69060';
+    ctx.fillText(d.found ? String(d.num) : '?', cx + cardW / 2, cy + 28);
 
-    ctx.font = '700 9px system-ui, sans-serif';
-    ctx.fillStyle = d.found ? '#fbbf24' : d.cleaned ? '#fb7185' : '#857761';
-    ctx.fillText(d.cleaned ? 'LOST' : d.found ? d.category.toUpperCase() : 'RIFT', cx + cardW / 2, cy + 50);
+    ctx.font = '700 9.5px system-ui, sans-serif';
+    ctx.fillStyle = d.found ? '#93c5fd' : '#a69982';
+    const subTag = d.found ? d.category.toUpperCase() : d.zone === 'back' ? 'BACK' : 'HIDDEN';
+    ctx.fillText(subTag, cx + cardW / 2, cy + 50);
   });
 
   const { counts } = tallyForgerEvidence(diffs);
@@ -73,7 +102,7 @@ export function drawDossierStrip(ctx, state) {
     : canAccuse
       ? 'ACCUSE CHRONO-AGENT (+500 BONUS)'
       : `CHRONO-AGENT DEDUCTION (${foundList.length}/3 CLUES)`;
-  ctx.fillText(hdr, 808, y + 40);
+  ctx.fillText(hdr, 808, y + 43);
 
   for (const btn of ACCUSE_BTNS) {
     const f = FORGERS[btn.id];

@@ -100,7 +100,7 @@ export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
 }
 
 export function drawRiftBadge(ctx, rect, state) {
-  if (state.phase !== 'play') return;
+  if (state.phase !== 'play' || state.hideRiftBar) return;
   ctx.save();
   const frozen = (state.riftFreezeTimer || 0) > 0;
   const sweeping = state.swabZ > -3.35;

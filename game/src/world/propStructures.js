@@ -39,7 +39,52 @@ export function buildStructureProp(g, prop, ctx) {
       }
       return true;
     }
-    case 'tower':
+    case 'tower': {
+      // Handcrafted Stone & Brass Clocktower (distinct from harbor lighthouse)
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: '#d6c7ae',
+        map: getProceduralTexture('brick', '#d6c7ae'),
+        roughness: 0.78,
+        transparent: opacity < 1,
+        opacity,
+      });
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.66), darkMat);
+      plinth.position.y = 0.08;
+      g.add(plinth);
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.18, 0.52), stoneMat);
+      shaft.position.y = 0.72;
+      shaft.castShadow = true;
+      g.add(shaft);
+      const belfry = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.1, 0.58), getMat('#d4a853', { metal: 0.6, rough: 0.35, opacity }));
+      belfry.position.y = 1.32;
+      g.add(belfry);
+
+      // Brass-rimmed glowing clock faces on front & back
+      for (const sz of [0.27, -0.27]) {
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16), getMat('#d4a853', { metal: 0.75, rough: 0.25, opacity }));
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(0, 1.04, sz);
+        const face = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.05, 16), glowMat);
+        face.rotation.x = Math.PI / 2;
+        face.position.set(0, 1.04, sz);
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, 0.06), darkMat);
+        hand.position.set(0.02, 1.07, sz);
+        hand.rotation.z = cat === 'rotated' ? -0.9 : 0.45;
+        g.add(rim, face, hand);
+      }
+
+      if (!omitTop) {
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.64, 4), getMat(cat === 'color' ? prop.colorB : '#334155', { opacity }));
+        spire.position.y = 1.68;
+        spire.rotation.y = Math.PI / 4;
+        spire.castShadow = true;
+        g.add(spire);
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), getMat('#fbbf24', { metal: 0.85, rough: 0.2, opacity }));
+        finial.position.y = 2.02;
+        g.add(finial);
+      }
+      return true;
+    }
     case 'lighthouse': {
       const whiteMat = getMat('#f8fafc', { opacity });
       const stripeMat = getMat(cat === 'color' ? prop.colorB : '#e11d48', { opacity });
@@ -99,30 +144,54 @@ export function buildStructureProp(g, prop, ctx) {
         roofShape.closePath();
         const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 0.78, bevelEnabled: false });
         roofGeo.translate(0, 0.72, -0.39);
-        const roof = new THREE.Mesh(roofGeo, getMat('#b45309', { opacity }));
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: '#c85a32',
+          map: getProceduralTexture('shingle', '#c85a32'),
+          roughness: 0.78,
+          transparent: opacity < 1,
+          opacity,
+        });
+        const roof = new THREE.Mesh(roofGeo, roofMat);
         roof.castShadow = true;
         g.add(roof);
         const chim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), darkMat);
         chim.position.set(0.22, 1.0, 0.14);
         g.add(chim);
         for (const [py, pr] of [[1.22, 0.07], [1.34, 0.09], [1.47, 0.06]]) {
-          const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 8), getMat('#e2e8f0', { opacity: 0.65 }));
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 8), getMat('#f8fafc', { opacity: 0.78 }));
           puff.position.set(0.24, py, 0.14);
           g.add(puff);
         }
       }
-      const step = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.14), trimMat);
+      // Front wooden door with frame & brass handle
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.05), darkMat);
+      doorFrame.position.set(0, 0.24, 0.33);
+      g.add(doorFrame);
+      const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.28, 0.06), getMat('#7c3f1c', { opacity }));
+      doorPanel.position.set(0, 0.23, 0.34);
+      g.add(doorPanel);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), getMat('#fbbf24', { metal: 0.8, rough: 0.2 }));
+      knob.position.set(0.055, 0.22, 0.375);
+      g.add(knob);
+
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.16), trimMat);
       step.position.set(0, 0.05, 0.4);
       g.add(step);
       for (let i = 0; i < Math.min(countMod, 4); i++) {
-        const wx = -0.2 + (i % 2) * 0.4;
-        const wy = 0.28 + Math.floor(i / 2) * 0.24;
+        const wx = -0.22 + (i % 2) * 0.44;
+        const wy = 0.28 + Math.floor(i / 2) * 0.26;
         const frame = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.21, 0.04), darkMat);
         frame.position.set(wx, wy, 0.33);
         g.add(frame);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.06), glowMat);
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.055), glowMat);
         win.position.set(wx, wy, 0.34);
         g.add(win);
+        // Window cross-bar mullions
+        const mulV = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.17, 0.065), darkMat);
+        mulV.position.set(wx, wy, 0.345);
+        const mulH = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.065), darkMat);
+        mulH.position.set(wx, wy, 0.345);
+        g.add(mulV, mulH);
       }
       return true;
     }

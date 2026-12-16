@@ -8,18 +8,14 @@ import { getProceduralTexture } from './textures3d.js';
 export function buildWorldTerrain(worldId, groundColor, getMat) {
   const grp = new THREE.Group();
 
-  // Base textured terrain disk
-  const texKind =
-    worldId === 'harbor' || worldId === 'reef' ? 'water'
-      : worldId === 'carnival' ? 'checker'
-        : worldId === 'skyport' ? 'wood'
-          : 'cobble';
+  // Base textured village terrain disk (cobblestone plaza + branching paths + lawn)
+  const texKind = worldId === 'reef' ? 'water' : 'villageGround';
 
   const baseMat = new THREE.MeshStandardMaterial({
-    color: groundColor,
+    color: '#ffffff',
     map: getProceduralTexture(texKind, groundColor),
-    roughness: worldId === 'harbor' || worldId === 'reef' ? 0.35 : 0.82,
-    metalness: worldId === 'harbor' || worldId === 'reef' ? 0.25 : 0.05,
+    roughness: worldId === 'reef' ? 0.35 : 0.85,
+    metalness: worldId === 'reef' ? 0.2 : 0.04,
   });
 
   const disk = new THREE.Mesh(new THREE.CylinderGeometry(3.38, 3.38, 0.14, 48), baseMat);
@@ -29,19 +25,21 @@ export function buildWorldTerrain(worldId, groundColor, getMat) {
 
   // World-specific multi-tier relief & 12 signature Hero Landmarks
   if (worldId === 'harbor') {
-    const quay = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.55, 2.65, 0.24, 32),
-      new THREE.MeshStandardMaterial({ color: '#6b5748', map: getProceduralTexture('cobble', '#6b5748'), roughness: 0.8 }),
+    // Sunlit harbor water bay on the front-right rim + timber pier
+    const waterArc = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.34, 3.34, 0.04, 32, 1, false, 0.1, Math.PI * 0.65),
+      new THREE.MeshStandardMaterial({ color: '#3b82b6', map: getProceduralTexture('water', '#3b82b6'), roughness: 0.28, metalness: 0.2 }),
     );
-    quay.position.set(-0.2, 0.08, -0.2);
-    quay.receiveShadow = true;
-    grp.add(quay);
+    waterArc.position.y = 0.04;
+    waterArc.receiveShadow = true;
+    grp.add(waterArc);
 
     const pier = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.16, 1.55),
-      new THREE.MeshStandardMaterial({ color: '#8f5d34', map: getProceduralTexture('wood', '#8f5d34'), roughness: 0.75 }),
+      new THREE.BoxGeometry(1.15, 0.14, 1.45),
+      new THREE.MeshStandardMaterial({ color: '#b07b48', map: getProceduralTexture('wood', '#b07b48'), roughness: 0.72 }),
     );
-    pier.position.set(1.5, 0.05, 1.7);
+    pier.position.set(1.55, 0.08, 1.65);
+    pier.receiveShadow = true;
     grp.add(pier);
     for (const [bx, bz] of [[1.05, 2.35], [1.95, 2.35]]) {
       const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.24, 8), getMat('#d4a853', { metal: 0.7, rough: 0.3 }));

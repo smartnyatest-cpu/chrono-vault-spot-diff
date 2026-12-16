@@ -37,48 +37,52 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
   if (shot === 'play' || shot === 'backside') {
     const diffs = state.scene.differences;
     const count = Math.min(foundN, diffs.length - 2);
-    for (let i = 0; i < count; i++) {
-      diffs[i].found = true;
-      diffs[i].foundAt = 0;
-      state.score += 200 * (i + 1);
-    }
-    if (diffs.length > 5) diffs[diffs.length - 1].cleaned = true;
-    state.streak = Math.min(5, foundN + 1);
-    state.astrolabeCharge = 3;
-    state.timeLeft = Math.round(state.scene.timeLimit * 0.58);
-    state.swabZ = -0.35;
 
-    const focusDiff = diffs.find((d) => !d.found && !d.cleaned && d.zone !== 'back') || diffs[Math.min(count, diffs.length - 1)];
+    // Prioritize visible front-facing differences for clean cover composition
+    const ordered = shot === 'play'
+      ? [...diffs.filter((d) => d.zone !== 'back'), ...diffs.filter((d) => d.zone === 'back')]
+      : [...diffs.filter((d) => d.zone === 'back'), ...diffs.filter((d) => d.zone !== 'back')];
+
+    for (let i = 0; i < count; i++) {
+      ordered[i].found = true;
+      ordered[i].foundAt = 0;
+      state.score += 250 * (i + 1);
+    }
+
+    state.streak = Math.min(5, count);
+    state.astrolabeCharge = 3;
+    state.timeLeft = 78; // Clean 1:18 LEFT display
+    state.swabZ = -4.0;
+    state.hideRiftBar = true; // Keep screenshots crisp without cyan glitch bar
+
     if (shot === 'play') {
-      state.loupeActive = true;
-      state.uvTarget = null;
-      stage.camera.position.set(0, Math.sin(state.cameraPitch) * state.cameraZoom, Math.cos(state.cameraPitch) * state.cameraZoom);
-      stage.camera.lookAt(0, 0.35, 0);
-      stage.camera.updateMatrixWorld(true);
-      const rpFocus = stage.projectDiffToPlate(focusDiff, RIGHT_RECT, state.turntableYaw, true);
-      if (rpFocus) {
-        state.loupeRel = {
-          u: Math.max(0.14, Math.min(0.86, (rpFocus.x - RIGHT_RECT.x) / RIGHT_RECT.w)),
-          v: Math.max(0.18, Math.min(0.82, (rpFocus.y - RIGHT_RECT.y) / RIGHT_RECT.h)),
-        };
-      }
-    } else {
+      // 1-cover.jpg locked 100% clean: NO Loupe, NO UV lens, NO cyan sweep bar
       state.loupeActive = false;
       state.loupeRel = null;
-      state.uvTarget = focusDiff;
-      state.turntableYaw = state.targetYaw = 3.25;
+      state.uvTarget = null;
+      state.skyPreset = 'daylight';
+    } else {
+      // 2-backside.jpg showcases 180-deg 3D turntable rotation + 2.5x Loupe + UV Lens
+      state.turntableYaw = state.targetYaw = 3.15;
       state.skyPreset = 'sunset';
-    }
 
-    if (count > 0) {
       stage.camera.position.set(0, Math.sin(state.cameraPitch) * state.cameraZoom, Math.cos(state.cameraPitch) * state.cameraZoom);
-      stage.camera.lookAt(0, 0.35, 0);
+      stage.camera.lookAt(0, 0.2, 0);
       stage.camera.updateMatrixWorld(true);
-      const rp = stage.projectDiffToPlate(diffs[0], RIGHT_RECT, state.turntableYaw, true);
-      if (rp) {
-        for (let k = 0; k < 12; k++) {
-          const a = (k / 12) * Math.PI * 2;
-          state.particles.push({ x: rp.x + Math.cos(a) * 20, y: rp.y + Math.sin(a) * 20, vx: 0, vy: 0, age: 0.15, life: 0.55 });
+
+      const unfound = diffs.filter((d) => !d.found && !d.cleaned);
+      const loupeDiff = unfound.find((d) => d.zone === 'back') || unfound[0];
+      const uvDiff = unfound.find((d) => d !== loupeDiff) || unfound[0];
+
+      state.loupeActive = Boolean(loupeDiff);
+      state.uvTarget = uvDiff || null;
+      if (loupeDiff) {
+        const rpFocus = stage.projectDiffToPlate(loupeDiff, RIGHT_RECT, state.turntableYaw, true);
+        if (rpFocus) {
+          state.loupeRel = {
+            u: Math.max(0.16, Math.min(0.84, (rpFocus.x - RIGHT_RECT.x) / RIGHT_RECT.w)),
+            v: Math.max(0.18, Math.min(0.82, (rpFocus.y - RIGHT_RECT.y) / RIGHT_RECT.h)),
+          };
         }
       }
     }

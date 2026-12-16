@@ -17,11 +17,12 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   const root = new THREE.Group();
 
   const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.45, 3.65, 0.34, 48),
-    getMat('#2a1e14', { rough: 0.5, metal: 0.2 }),
+    new THREE.CylinderGeometry(3.48, 3.68, 0.38, 48),
+    getMat('#4a2c18', { rough: 0.45, metal: 0.15 }),
   );
-  plinth.position.y = -0.22;
+  plinth.position.y = -0.24;
   plinth.receiveShadow = true;
+  plinth.castShadow = true;
   root.add(plinth);
 
   const brassRim = new THREE.Mesh(
@@ -37,8 +38,8 @@ export function buildDioramaGroup(sceneData, isSuspect) {
 
   const astro = new THREE.Group();
   astro.name = 'chronoAstrolabe';
-  astro.position.set(0, 2.65, 0);
-  astro.scale.setScalar(0.85);
+  astro.position.set(0, 2.55, 0);
+  astro.scale.setScalar(0.62);
   const ringMat = getMat('#fbbf24', { emissive: '#b45309', metal: 0.85, rough: 0.2 });
   const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 8, 28), ringMat);
   const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 8, 24), ringMat);
@@ -61,22 +62,6 @@ export function buildDioramaGroup(sceneData, isSuspect) {
   for (const prop of sceneData.props) {
     root.add(buildPropMesh(prop, isSuspect));
   }
-
-  const cloudGroup = new THREE.Group();
-  cloudGroup.name = 'skyClouds';
-  const cloudMat = getMat('#f8fafc', { rough: 0.9, opacity: 0.9 });
-  for (const [cx, cy, cz, sc] of [[-2.1, 2.55, -1.2, 0.45], [2.2, 2.75, -0.8, 0.52], [0.2, 2.95, -2.0, 0.4]]) {
-    const c = new THREE.Group();
-    for (const [ox, oy, r] of [[-0.35, 0, 0.28], [0, 0.12, 0.36], [0.36, 0, 0.26]]) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 10), cloudMat);
-      puff.position.set(ox, oy, 0);
-      c.add(puff);
-    }
-    c.position.set(cx, cy, cz);
-    c.scale.setScalar(sc);
-    cloudGroup.add(c);
-  }
-  root.add(cloudGroup);
 
   const weatherGroup = new THREE.Group();
   weatherGroup.name = 'weatherParticles';

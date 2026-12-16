@@ -133,16 +133,36 @@ export function buildDetailProp(g, prop, ctx) {
       }
       break;
     }
-    case 'tree':
+    case 'tree': {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.56, 8), getMat('#6b3f1d', { opacity }));
+      trunk.position.y = 0.28;
+      trunk.castShadow = true;
+      g.add(trunk);
+      const shades = ['#2e7d32', '#43a047', '#558b2f', '#66bb6a'];
+      const puffs = [
+        [0, 0.72, 0, 0.34],
+        [-0.22, 0.62, 0.12, 0.25],
+        [0.22, 0.64, -0.1, 0.24],
+        [0.05, 0.94, 0.06, 0.24],
+        [-0.12, 0.82, -0.16, 0.22],
+      ];
+      puffs.forEach(([px, py, pz, r], idx) => {
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 9), getMat(shades[idx % shades.length], { opacity }));
+        blob.position.set(px, py, pz);
+        blob.castShadow = true;
+        g.add(blob);
+      });
+      break;
+    }
     case 'mushroom': {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.52, 8), darkMat);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.52, 8), trimMat);
       trunk.position.y = 0.26;
       g.add(trunk);
       const foliage = new THREE.Mesh(
-        prop.kind === 'mushroom' ? new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2) : new THREE.ConeGeometry(0.38, 0.85, 10),
-        prop.kind === 'mushroom' ? baseMat : getMat('#15803d', { opacity }),
+        new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        baseMat,
       );
-      foliage.position.y = prop.kind === 'mushroom' ? 0.5 : 0.76;
+      foliage.position.y = 0.5;
       foliage.castShadow = true;
       g.add(foliage);
       break;

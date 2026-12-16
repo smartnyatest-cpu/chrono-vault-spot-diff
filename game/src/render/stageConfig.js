@@ -1,5 +1,5 @@
 /**
- * Stage layout rectangles, interactive accusation hitboxes, and sky lighting presets.
+ * Stage layout rectangles, interactive accusation hitboxes, and warm studio lighting presets.
  */
 
 export const LEFT_RECT = { x: 46, y: 42, w: 560, h: 490 };
@@ -14,7 +14,7 @@ export const ACCUSE_BTNS = ['phantom', 'tinker', 'mimic', 'eclipse'].map((id, i)
 }));
 
 export const SKY_PRESETS = {
-  daylight: { label: 'Day', sky: 0x3b82f6, hemiSky: 0xe0f2fe, hemiGnd: 0x475569, sunColor: 0xfffbeb, sunInt: 1.45, fog: 0x3b82f6 },
-  sunset: { label: 'Sunset', sky: 0x9a3412, hemiSky: 0xfed7aa, hemiGnd: 0x3b2334, sunColor: 0xfdba74, sunInt: 1.55, fog: 0x9a3412 },
-  night: { label: 'Night', sky: 0x0f172a, hemiSky: 0x93c5fd, hemiGnd: 0x1e293b, sunColor: 0xfef3c7, sunInt: 1.05, fog: 0x0f172a },
+  daylight: { label: 'Day', sky: 0x4a301e, hemiSky: 0xfffaf0, hemiGnd: 0x9c8c7a, sunColor: 0xfff4d8, sunInt: 1.85 },
+  sunset: { label: 'Sunset', sky: 0x3f2418, hemiSky: 0xffedd5, hemiGnd: 0x7c5c48, sunColor: 0xfdba74, sunInt: 1.75 },
+  night: { label: 'Night', sky: 0x251e1a, hemiSky: 0xdbeafe, hemiGnd: 0x475569, sunColor: 0xfef3c7, sunInt: 1.35 },
 };

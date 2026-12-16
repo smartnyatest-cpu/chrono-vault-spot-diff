@@ -1,25 +1,25 @@
 /**
- * Live-rendered 3D Archive Gallery (180 3D Dioramas across 12 Worlds)
- * and 20-Kind Forger's Codex using actual Three.js WebGL thumbnails.
+ * Live-rendered 3D Archive Gallery (12 Large World Cards = 180 3D Dioramas)
+ * and 8-Card High-Contrast 3D Temporal Codex using actual Three.js WebGL thumbnails.
  */
 
 import * as THREE from 'three';
-import { FORGERS, forgerForCategory, FORGERY_KINDS, WORLDS } from '../core/differences.js';
+import { FORGERS, forgerForCategory, WORLDS } from '../core/differences.js';
 import { buildDioramaGroup, disposeGroup } from '../world/dioramaBuilder.js';
+import { getSkyTexture } from '../world/skyBackdrop3d.js';
 import { generate3dCase } from '../world/worlds3d.js';
 
-export const GALLERY_LAYOUT = { cols: 12, rows: 6, startX: 36, startY: 64, cellW: 101, cellH: 96, thumbW: 92, thumbH: 80 };
+export const GALLERY_LAYOUT = { cols: 4, rows: 3, startX: 34, startY: 70, cellW: 306, cellH: 198, thumbW: 292, thumbH: 184 };
 
 export function getGalleryHit(x, y, pageOffset = 0) {
   const g = GALLERY_LAYOUT;
-  for (let w = 0; w < g.cols; w++) {
-    for (let m = 0; m < g.rows; m++) {
-      const tx = g.startX + w * g.cellW;
-      const ty = g.startY + m * g.cellH;
-      if (x >= tx && x <= tx + g.thumbW && y >= ty && y <= ty + g.thumbH) {
-        const modelIdx = (pageOffset * g.rows + m) % 15;
-        return { worldIdx: w, modelIdx };
-      }
+  for (let w = 0; w < 12; w++) {
+    const col = w % g.cols;
+    const row = Math.floor(w / g.cols);
+    const tx = g.startX + col * g.cellW;
+    const ty = g.startY + row * g.cellH;
+    if (x >= tx && x <= tx + g.thumbW && y >= ty && y <= ty + g.thumbH) {
+      return { worldIdx: w, modelIdx: pageOffset % 15 };
     }
   }
   return null;
@@ -32,51 +32,75 @@ export function render3dGallery(stage3d, pageOffset = 0) {
   ctx.clearRect(0, 0, W, H);
 
   ctx.textAlign = 'left';
-  ctx.font = 'bold 22px Georgia, serif';
+  ctx.font = 'bold 26px Georgia, serif';
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText('THE 3D ARCHIVE GALLERY', 36, 38);
+  ctx.fillText('THE 3D ARCHIVE GALLERY · 12 WORLDS', 34, 42);
 
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.font = '700 13px system-ui, sans-serif';
   ctx.fillStyle = '#f4ead2';
-  ctx.fillText('180 MODELS · 12 WORLDS · 1,620+ RIFTS · CLICK ANY DIORAMA TO PLAY', 350, 36);
+  ctx.fillText('180 HANDCRAFTED DIORAMAS · 1,620+ ANOMALIES · CLICK ANY WORLD', W - 34, 40);
 
   const renderer = stage3d.renderer;
   const scene = stage3d.createLitScene();
-  const cam = new THREE.PerspectiveCamera(36, 92 / 80, 0.1, 50);
-  cam.position.set(0, 5.4, 8.6);
-  cam.lookAt(0, 0.3, 0);
+  const benchTex = getSkyTexture('harbor', 'daylight');
+  if (benchTex) scene.background = benchTex;
 
   const g = GALLERY_LAYOUT;
-  for (let w = 0; w < g.cols; w++) {
-    ctx.font = '600 10px system-ui, sans-serif';
-    ctx.fillStyle = WORLDS[w].trim;
-    ctx.textAlign = 'center';
-    ctx.fillText(WORLDS[w].title.split(' ')[0], g.startX + w * g.cellW + 46, g.startY - 6);
+  const cam = new THREE.PerspectiveCamera(34, g.thumbW / (g.thumbH - 36), 0.1, 50);
+  cam.position.set(0, 6.2, 10.6);
+  cam.lookAt(0, 0.25, 0);
 
-    for (let m = 0; m < g.rows; m++) {
-      const modelIdx = (pageOffset * g.rows + m) % 15;
-      const data = generate3dCase(w, modelIdx);
-      const grp = buildDioramaGroup(data, false);
-      grp.rotation.y = 0.45 + m * 0.25;
-      scene.add(grp);
+  for (let w = 0; w < 12; w++) {
+    const col = w % g.cols;
+    const row = Math.floor(w / g.cols);
+    const tx = g.startX + col * g.cellW;
+    const ty = g.startY + row * g.cellH;
+    const renderH = g.thumbH - 36;
+    const wy = H - (ty + renderH);
 
-      const tx = g.startX + w * g.cellW;
-      const ty = g.startY + m * g.cellH;
-      const wy = H - (ty + g.thumbH);
+    const data = generate3dCase(w, pageOffset % 15);
+    const grp = buildDioramaGroup(data, false);
+    grp.rotation.y = 0.45 + (w % 4) * 0.22;
+    scene.add(grp);
 
-      renderer.setClearColor(new THREE.Color(WORLDS[w].sky[0]), 1);
-      renderer.setViewport(tx, wy, g.thumbW, g.thumbH);
-      renderer.setScissor(tx, wy, g.thumbW, g.thumbH);
-      renderer.render(scene, cam);
-      scene.remove(grp);
-      disposeGroup(grp);
+    renderer.setClearColor(0x4a301e, 1);
+    renderer.setViewport(tx, wy, g.thumbW, renderH);
+    renderer.setScissor(tx, wy, g.thumbW, renderH);
+    renderer.render(scene, cam);
+    scene.remove(grp);
+    disposeGroup(grp);
 
-      ctx.strokeStyle = 'rgba(212, 168, 83, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(tx, ty, g.thumbW, g.thumbH);
-    }
+    // High-contrast bottom title plate for instant readability at 250px thumbnail scale
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.94)';
+    ctx.fillRect(tx, ty + renderH, g.thumbW, 36);
+
+    ctx.strokeStyle = WORLDS[w].trim;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx, ty, g.thumbW, g.thumbH);
+
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 14px Georgia, serif';
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(`${WORLDS[w].roman}. ${WORLDS[w].title}`, tx + 10, ty + renderH + 22);
+
+    ctx.textAlign = 'right';
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(`15 MODELS · ★`, tx + g.thumbW - 10, ty + renderH + 22);
   }
 }
+
+const CODEX_SHOWCASE = [
+  { kind: 'missing', title: 'MISSING', desc: 'Roof, spire, or awning removed', world: 0 },
+  { kind: 'rotated', title: 'ROTATED', desc: 'Prop turned on its 3D axis', world: 1 },
+  { kind: 'color', title: 'REPAINTED', desc: 'Facade or trim hue altered', world: 2 },
+  { kind: 'moved', title: 'ROUND THE BACK', desc: 'Hidden slip behind landmark', world: 3 },
+  { kind: 'count', title: 'COUNT', desc: 'Extra or missing windows/posts', world: 4 },
+  { kind: 'size', title: 'SCALED', desc: 'Structure shrunk or enlarged', world: 5 },
+  { kind: 'lifted', title: 'LIFTED', desc: 'Prop floating off its plinth', world: 6 },
+  { kind: 'swapped', title: 'SWAPPED', desc: 'Material & tint exchanged', world: 10 },
+];
 
 export function render3dCodex(stage3d) {
   const ctx = stage3d.ctx;
@@ -85,51 +109,60 @@ export function render3dCodex(stage3d) {
   ctx.clearRect(0, 0, W, H);
 
   ctx.textAlign = 'left';
-  ctx.font = 'bold 22px Georgia, serif';
-  ctx.fillStyle = '#2dd4bf';
-  ctx.fillText('THE 3D TEMPORAL CODEX · 20 KINDS', 36, 36);
+  ctx.font = 'bold 26px Georgia, serif';
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText('THE 3D ANOMALY CODEX · SIGNATURE SLIPS', 34, 42);
 
-  ctx.font = '600 12px system-ui, sans-serif';
-  ctx.fillStyle = '#a69982';
-  ctx.fillText('Every semantic 3D anomaly rendered live from twin timelines · Click or press ESC to return', 480, 34);
+  ctx.textAlign = 'right';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.fillStyle = '#e7dcc8';
+  ctx.fillText('8 CORE 3D ANOMALY CLASSES · 20 TOTAL IN PLAY · ESC TO RETURN', W - 34, 40);
 
   const renderer = stage3d.renderer;
   const lScene = stage3d.createLitScene();
   const rScene = stage3d.createLitScene();
-  const cam = new THREE.PerspectiveCamera(34, 108 / 92, 0.1, 50);
-  cam.position.set(0, 4.4, 7.6);
-  cam.lookAt(0, 0.35, 0);
+  const benchTex = getSkyTexture('harbor', 'daylight');
+  if (benchTex) {
+    lScene.background = benchTex;
+    rScene.background = benchTex;
+  }
 
-  const cols = 5;
-  const cardW = 232;
-  const cardH = 144;
+  const cols = 4;
+  const cardW = 294;
+  const cardH = 286;
   const gapX = 12;
-  const gapY = 10;
+  const gapY = 16;
+  const thumbW = 132;
+  const thumbH = 188;
 
-  for (let i = 0; i < FORGERY_KINDS.length; i++) {
+  const cam = new THREE.PerspectiveCamera(34, thumbW / thumbH, 0.1, 50);
+  cam.position.set(0, 5.8, 10.2);
+  cam.lookAt(0, 0.25, 0);
+
+  for (let i = 0; i < CODEX_SHOWCASE.length; i++) {
+    const entry = CODEX_SHOWCASE[i];
     const col = i % cols;
     const row = Math.floor(i / cols);
-    const x = 36 + col * (cardW + gapX);
-    const y = 54 + row * (cardH + gapY);
+    const x = 34 + col * (cardW + gapX);
+    const y = 66 + row * (cardH + gapY);
 
-    const data = generate3dCase(i % 12, Math.floor(i / 12));
+    const data = generate3dCase(entry.world, i);
     const lg = buildDioramaGroup(data, false);
     const rg = buildDioramaGroup(data, true);
-    lg.rotation.y = 0.5;
-    rg.rotation.y = 0.5;
+    const yaw = entry.kind === 'moved' ? 3.1 : 0.48;
+    lg.rotation.y = yaw;
+    rg.rotation.y = yaw;
     lScene.add(lg);
     rScene.add(rg);
 
-    const thumbW = 100;
-    const thumbH = 92;
-    const wy = H - (y + 34 + thumbH);
-    renderer.setClearColor(new THREE.Color(data.act.sky[0]), 1);
+    const wy = H - (y + 44 + thumbH);
+    renderer.setClearColor(0x4a301e, 1);
     renderer.setViewport(x + 10, wy, thumbW, thumbH);
     renderer.setScissor(x + 10, wy, thumbW, thumbH);
     renderer.render(lScene, cam);
 
-    renderer.setViewport(x + 122, wy, thumbW, thumbH);
-    renderer.setScissor(x + 122, wy, thumbW, thumbH);
+    renderer.setViewport(x + 152, wy, thumbW, thumbH);
+    renderer.setScissor(x + 152, wy, thumbW, thumbH);
     renderer.render(rScene, cam);
 
     lScene.remove(lg);
@@ -137,16 +170,31 @@ export function render3dCodex(stage3d) {
     rScene.remove(rg);
     disposeGroup(rg);
 
-    const forger = FORGERS[forgerForCategory(FORGERY_KINDS[i])];
-    ctx.strokeStyle = 'rgba(212, 168, 83, 0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(x, y, cardW, cardH);
-    ctx.strokeRect(x + 10, y + 34, thumbW, thumbH);
-    ctx.strokeRect(x + 122, y + 34, thumbW, thumbH);
+    const forger = FORGERS[forgerForCategory(entry.kind)];
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.92)';
+    ctx.fillRect(x, y, cardW, 42);
+    ctx.fillRect(x, y + 44 + thumbH, cardW, cardH - 44 - thumbH);
 
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillStyle = forger.accent;
+    ctx.strokeStyle = 'rgba(212, 168, 83, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, cardW, cardH);
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x + 10, y + 44, thumbW, thumbH);
+    ctx.strokeRect(x + 152, y + 44, thumbW, thumbH);
+
+    ctx.font = '800 15px system-ui, sans-serif';
+    ctx.fillStyle = '#fbbf24';
     ctx.textAlign = 'left';
-    ctx.fillText(`${i + 1} · ${FORGERY_KINDS[i].toUpperCase()}`, x + 10, y + 20);
+    ctx.fillText(`${i + 1}. ${entry.title}`, x + 12, y + 27);
+
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillStyle = forger.accent;
+    ctx.textAlign = 'right';
+    ctx.fillText(forger.short.toUpperCase(), x + cardW - 12, y + 26);
+
+    ctx.font = '600 13px Georgia, serif';
+    ctx.fillStyle = '#f4ead2';
+    ctx.textAlign = 'left';
+    ctx.fillText(entry.desc, x + 12, y + 44 + thumbH + 30);
   }
 }

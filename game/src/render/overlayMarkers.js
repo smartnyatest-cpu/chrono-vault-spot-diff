@@ -148,29 +148,40 @@ export function drawUvReveal(ctx, x, y, nowSec) {
 export function drawFoundMarker(ctx, x, y, num, age) {
   ctx.save();
   const pop = Math.min(1, Math.max(0, age) * 5);
-  const r = 24 * (0.86 + 0.14 * pop);
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 2.4;
+  const r = 25 * (0.86 + 0.14 * pop);
+
+  // Crisp white outer halo for instant contrast on warm roofs & foliage
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.lineWidth = 5.4;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();
 
-  const bx = x + 17;
-  const by = y - 17;
-  ctx.fillStyle = '#fbbf24';
-  ctx.strokeStyle = '#1f160c';
-  ctx.lineWidth = 1.4;
+  // Bold cobalt blue double ring
+  ctx.strokeStyle = '#1d4ed8';
+  ctx.lineWidth = 3.0;
   ctx.beginPath();
-  ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(147, 197, 253, 0.85)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(x, y, r - 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // High-contrast cobalt numbered badge with white rim
+  const bx = x + 18;
+  const by = y - 18;
+  ctx.fillStyle = '#1d4ed8';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(bx, by, 10, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#18120a';
-  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(num), bx, by + 0.5);

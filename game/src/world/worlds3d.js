@@ -99,8 +99,11 @@ export function generate3dCase(worldIdx, modelIdx) {
   const primaryForger = pick(rng, ['phantom', 'tinker', 'mimic', 'eclipse']);
 
   const worldKinds = getWorldPropMix(world.id);
-  const slots = shuffle(rng, TURNTABLE_SLOTS);
-  const propCount = 12;
+  // Always keep slot 0 (center landmark) pinned at (0, 0.05) and shuffle the surrounding village slots
+  const centerSlot = TURNTABLE_SLOTS[0];
+  const outerSlots = shuffle(rng, TURNTABLE_SLOTS.slice(1));
+  const slots = [centerSlot, ...outerSlots];
+  const propCount = 15;
   const diffCount = Math.min(world.diffCount, propCount - 2);
 
   const props = [];
@@ -192,36 +195,36 @@ export function generate3dCase(worldIdx, modelIdx) {
 
 function getWorldPropMix(worldId) {
   const map = {
-    harbor: ['lighthouse', 'boat', 'house', 'stall', 'villager', 'crates', 'lantern', 'fence'],
-    windmill: ['windmill', 'arch', 'house', 'tree', 'villager', 'well', 'fence', 'bench'],
-    alpine: ['chalet', 'tree', 'chalet', 'villager', 'lantern', 'well', 'fence', 'bench'],
-    observatory: ['dome', 'dome', 'arch', 'tower', 'villager', 'lantern', 'crates', 'bench'],
-    pagoda: ['pagoda', 'arch', 'lantern', 'tree', 'villager', 'pagoda', 'boat', 'bench'],
-    reef: ['coral', 'arch', 'coral', 'crates', 'lighthouse', 'boat', 'lantern'],
-    skyport: ['balloon', 'balloon', 'windmill', 'tower', 'stall', 'villager', 'crates', 'lantern'],
-    apothecary: ['cauldron', 'tower', 'chalet', 'stall', 'villager', 'lantern', 'mushroom', 'well'],
-    mushroom: ['mushroom', 'mushroom', 'tree', 'villager', 'well', 'lantern', 'fence', 'bench'],
-    carnival: ['ferris', 'balloon', 'stall', 'house', 'villager', 'lantern', 'crates', 'fence'],
-    oasis: ['pyramid', 'dome', 'palm', 'stall', 'villager', 'well', 'arch', 'crates'],
-    moonbase: ['crystal', 'dome', 'balloon', 'crystal', 'villager', 'tower', 'lantern'],
+    harbor: ['tower', 'house', 'stall', 'boat', 'tree', 'house', 'villager', 'lantern', 'crates', 'bench', 'stall', 'tree'],
+    windmill: ['windmill', 'house', 'tree', 'arch', 'stall', 'villager', 'well', 'fence', 'bench', 'tree', 'house'],
+    alpine: ['chalet', 'tree', 'chalet', 'tree', 'villager', 'lantern', 'well', 'fence', 'bench', 'stall'],
+    observatory: ['dome', 'tower', 'arch', 'house', 'tree', 'villager', 'lantern', 'crates', 'bench', 'dome'],
+    pagoda: ['pagoda', 'arch', 'tree', 'lantern', 'house', 'villager', 'pagoda', 'boat', 'bench', 'tree'],
+    reef: ['coral', 'arch', 'boat', 'coral', 'crates', 'lantern', 'palm', 'villager', 'stall'],
+    skyport: ['balloon', 'tower', 'windmill', 'house', 'stall', 'villager', 'crates', 'lantern', 'balloon'],
+    apothecary: ['cauldron', 'chalet', 'tower', 'stall', 'tree', 'villager', 'lantern', 'mushroom', 'well'],
+    mushroom: ['mushroom', 'tree', 'mushroom', 'chalet', 'villager', 'well', 'lantern', 'fence', 'bench'],
+    carnival: ['ferris', 'stall', 'balloon', 'house', 'tree', 'villager', 'lantern', 'crates', 'fence'],
+    oasis: ['pyramid', 'palm', 'dome', 'stall', 'house', 'villager', 'well', 'arch', 'palm', 'crates'],
+    moonbase: ['crystal', 'dome', 'tower', 'crystal', 'balloon', 'villager', 'lantern', 'crates', 'arch'],
   };
   return map[worldId] || map.harbor;
 }
 
 function getWorldGroundColor(worldId) {
   const map = {
-    harbor: '#355c7d',
-    windmill: '#4d7c43',
-    alpine: '#cbd5e1',
-    observatory: '#5c4b3b',
-    pagoda: '#3f4e4f',
-    reef: '#155e75',
-    skyport: '#6b4c3b',
-    apothecary: '#3b2d4a',
-    mushroom: '#2d5a3c',
-    carnival: '#4c3b6e',
-    oasis: '#c29b61',
-    moonbase: '#475569',
+    harbor: '#6a9458',
+    windmill: '#74a852',
+    alpine: '#dce7f2',
+    observatory: '#8c7b66',
+    pagoda: '#6e8c68',
+    reef: '#2e8ca3',
+    skyport: '#9c7e5e',
+    apothecary: '#6c5a7a',
+    mushroom: '#4f8a58',
+    carnival: '#84749c',
+    oasis: '#d9b574',
+    moonbase: '#7a8a9e',
   };
-  return map[worldId] || '#475569';
+  return map[worldId] || '#74a852';
 }

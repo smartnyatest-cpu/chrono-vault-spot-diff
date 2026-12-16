@@ -1,81 +1,90 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chrono Vault 3D — Twin Turntable Spot the Difference</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "./vendor/three.module.min.js"
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chrono Vault 3D — 180 Twin-Turntable Miniature Dioramas</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.min.js"
+        }
       }
-    }
-  </script>
-</head>
-<body>
-  <div id="app">
-    <header id="hud-bar">
-      <div class="hud-left">
-        <button id="btn-cases" class="brass-btn" title="Select Diorama (Tab)">
-          <span class="emblem">◈</span> Cases
-        </button>
-        <button id="btn-gallery" class="brass-btn" title="180-Model 3D Gallery (G)">Gallery</button>
-        <button id="btn-codex" class="brass-btn" title="20-Kind Temporal Codex (C)">Codex</button>
-        <div class="case-meta">
-          <span id="hud-act">Wing I · Clockmaker's Harbor</span>
-          <strong id="hud-case">#1/180 · Dawn at Clockmaker's</strong>
-        </div>
-      </div>
-
-      <div class="hud-center" aria-live="polite">
-        <div id="pip-track" class="pip-track" title="Differences found"></div>
-        <div id="remaining-badge" class="remaining-badge">
-          <span id="hud-found">0</span>/<span id="hud-total">8</span>
-          <span class="sep">·</span>
-          <strong id="hud-remaining">8</strong> left
-        </div>
-      </div>
-
-      <div class="hud-right">
-        <div class="score-readout">
-          <span id="hud-score">0</span>
-          <span id="hud-streak" class="streak-tag">×1</span>
-        </div>
-        <button id="btn-rot-l" class="brass-btn" title="Rotate Turntables Left (Q)">↺ <kbd>Q</kbd></button>
-        <button id="btn-rot-r" class="brass-btn" title="Rotate Turntables Right (E)">↻ <kbd>E</kbd></button>
-        <button id="btn-sky" class="brass-btn" title="Cycle Sky Lighting (1/2/3)">Sky <kbd>1</kbd></button>
-        <button id="btn-loupe" class="brass-btn" title="2.5x Optical Loupe (L)">Loupe <kbd>L</kbd></button>
-        <button id="btn-xray" class="brass-btn" title="Chronoscope X-Ray (X)">X-Ray <kbd>X</kbd></button>
-        <button id="btn-uv" class="brass-btn" title="UV Spectrum Lamp (U)">UV <kbd>U</kbd></button>
-        <button id="btn-hint" class="brass-btn" title="Compass Hint (H)">Hint <kbd>H</kbd></button>
-        <button id="btn-audio" class="brass-btn icon-btn" title="Toggle Sound (M)">♪</button>
-      </div>
-    </header>
-
-    <main id="stage-wrap">
-      <div class="canvas-stack">
-        <canvas id="webgl-canvas" width="1280" height="680"></canvas>
-        <canvas id="overlay-canvas" width="1280" height="680"></canvas>
-      </div>
-      <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-      <div id="cases-modal" class="modal hidden" role="dialog" aria-label="3D Diorama Archive">
-        <div class="modal-card">
-          <div class="modal-head">
-            <div>
-              <p class="eyebrow">CHRONO VAULT 3D ARCHIVE · PROGRESS SAVED</p>
-              <h2 id="modal-progress-title">180 Twin-Turntable 3D Dioramas Across 12 Worlds</h2>
-            </div>
-            <button id="btn-close-cases" class="brass-btn">Resume</button>
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <header id="hud-bar">
+        <div class="hud-left">
+          <div class="case-meta">
+            <span id="hud-act">CHRONO VAULT · CLOCKMAKER'S HARBOR</span>
+            <span id="hud-case">#1/180 · 180 Dioramas · 12 Worlds</span>
           </div>
-          <div id="act-tabs" class="act-tabs"></div>
-          <div id="case-grid" class="case-grid"></div>
         </div>
-      </div>
-    </main>
-  </div>
 
-  <script type="module" src="src/gameplay/game.js"></script>
-</body>
+        <div class="hud-center">
+          <div id="remaining-badge" class="remaining-badge">
+            <strong id="hud-remaining">8</strong>
+            <span class="left-word">LEFT OF</span>
+            <span id="hud-total">8</span>
+            <span id="hud-found" class="sr-only">0</span>
+          </div>
+          <div id="pip-track" class="pip-track" aria-label="Found differences"></div>
+        </div>
+
+        <div class="hud-timer-box">
+          <span class="timer-dot"></span>
+          <strong id="hud-timer">1:18</strong>
+          <span class="timer-unit">LEFT</span>
+        </div>
+
+        <div class="hud-right">
+          <div class="score-box">
+            <span id="hud-score">0</span>
+            <span id="hud-streak" class="streak">×1</span>
+          </div>
+          <button id="btn-gallery" class="brass-btn" title="3D Archive Gallery [G]">Gallery</button>
+          <button id="btn-codex" class="brass-btn" title="Anomaly Codex [C]">Codex</button>
+          <button id="btn-hint" class="hint-cta" title="Behaving Hint [H]">HINT [H]</button>
+
+          <!-- Secondary interactive controls kept wired for keyboard & modal access -->
+          <div class="hud-tools-hidden" aria-hidden="true">
+            <button id="btn-cases" class="brass-btn">Cases</button>
+            <button id="btn-rot-l" class="brass-btn">Q</button>
+            <button id="btn-rot-r" class="brass-btn">E</button>
+            <button id="btn-sky" class="brass-btn">Sky</button>
+            <button id="btn-loupe" class="brass-btn">Loupe</button>
+            <button id="btn-xray" class="brass-btn">X-Ray</button>
+            <button id="btn-uv" class="brass-btn">UV</button>
+            <button id="btn-audio" class="brass-btn">♪</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="stage-wrap">
+        <div class="canvas-stack">
+          <canvas id="webgl-canvas" width="1280" height="680"></canvas>
+          <canvas id="overlay-canvas" width="1280" height="680"></canvas>
+        </div>
+      </main>
+    </div>
+
+    <div id="cases-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <p class="modal-kicker">CHRONO VAULT 3D · 12 WORLDS · 180 DIORAMAS</p>
+            <h2 id="modal-progress-title">0 / 180 Dioramas Restored</h2>
+          </div>
+          <button id="btn-close-cases" class="brass-btn">Close [Esc]</button>
+        </div>
+        <div id="act-tabs" class="act-tabs"></div>
+        <div id="case-grid" class="case-grid"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script type="module" src="./src/gameplay/game.js"></script>
+  </body>
 </html>

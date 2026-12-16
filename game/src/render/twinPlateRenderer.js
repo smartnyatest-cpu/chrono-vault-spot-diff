@@ -45,9 +45,9 @@ export class Stage3D {
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.setScissorTest(true);
 
-    this.camera = new THREE.PerspectiveCamera(38, 560 / 490, 0.1, 60);
-    this.camera.position.set(0, 5.2, 8.6);
-    this.camera.lookAt(0, 0.35, 0);
+    this.camera = new THREE.PerspectiveCamera(34, 560 / 490, 0.1, 60);
+    this.camera.position.set(0, 6.2, 9.6);
+    this.camera.lookAt(0, 0.2, 0);
 
     this.leftScene = this.createLitScene();
     this.rightScene = this.createLitScene();
@@ -79,16 +79,22 @@ export class Stage3D {
 
   createLitScene() {
     const s = new THREE.Scene();
-    s.fog = new THREE.FogExp2(0x172554, 0.022);
-    const hemi = new THREE.HemisphereLight(0xfff5e0, 0x1e293b, 0.9);
+    const hemi = new THREE.HemisphereLight(0xfffaf0, 0x9c8c7a, 1.18);
     s.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff3d6, 1.55);
-    sun.position.set(5, 9, 6);
+    const sun = new THREE.DirectionalLight(0xfff4d8, 1.85);
+    sun.position.set(6, 10, 7);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -5.2;
+    sun.shadow.camera.right = 5.2;
+    sun.shadow.camera.top = 5.2;
+    sun.shadow.camera.bottom = -5.2;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 26;
+    sun.shadow.bias = -0.0006;
     s.add(sun);
-    const rim = new THREE.DirectionalLight(0x93c5fd, 0.48);
-    rim.position.set(-5, 4, -6);
+    const rim = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+    rim.position.set(-6, 5, -5);
     s.add(rim);
     s.userData = { hemi, sun };
     return s;
@@ -171,10 +177,10 @@ export class Stage3D {
     this.renderer.clear();
     if (!state.scene || !this.leftGroup || !this.rightGroup) return;
 
-    const dist = state.cameraZoom ?? 7.7;
-    const pitch = state.cameraPitch ?? 0.5;
+    const dist = state.cameraZoom ?? 11.4;
+    const pitch = state.cameraPitch ?? 0.58;
     this.camera.position.set(0, Math.sin(pitch) * dist, Math.cos(pitch) * dist);
-    this.camera.lookAt(0, 0.35, 0);
+    this.camera.lookAt(0, 0.2, 0);
 
     this.leftGroup.rotation.y = state.turntableYaw;
     this.rightGroup.rotation.y = state.turntableYaw;
@@ -199,9 +205,9 @@ export class Stage3D {
     const preset = state.skyPreset ? SKY_PRESETS[state.skyPreset] : null;
     const skyTex = getSkyTexture(state.scene.act.id, state.skyPreset);
     const elapsedRatio = 1 - Math.max(0, Math.min(1, state.timeLeft / state.scene.timeLimit));
-    const daySun = new THREE.Color(0xfff3d6);
-    const duskSun = new THREE.Color(0xfb923c);
-    const dynSunColor = daySun.clone().lerp(duskSun, elapsedRatio * 0.75);
+    const daySun = new THREE.Color(0xfff6e0);
+    const duskSun = new THREE.Color(0xfdba74);
+    const dynSunColor = daySun.clone().lerp(duskSun, elapsedRatio * 0.55);
 
     for (const sc of [this.leftScene, this.rightScene]) {
       if (skyTex) sc.background = skyTex;
@@ -210,21 +216,18 @@ export class Stage3D {
         sc.userData.hemi.groundColor.setHex(preset.hemiGnd);
         sc.userData.sun.color.setHex(preset.sunColor);
         sc.userData.sun.intensity = preset.sunInt;
-        sc.fog.color.setHex(preset.fog);
       } else if (!preset && sc.userData.hemi) {
-        sc.userData.hemi.color.setHex(0xfff5e0);
-        sc.userData.hemi.groundColor.setHex(0x1e293b);
+        sc.userData.hemi.color.setHex(0xfffaf0);
+        sc.userData.hemi.groundColor.setHex(0x9c8c7a);
         sc.userData.sun.color.copy(dynSunColor);
-        sc.userData.sun.position.set(5 - elapsedRatio * 8.5, 9 - elapsedRatio * 4.0, 6 - elapsedRatio * 1.8);
-        sc.userData.sun.intensity = 1.55 - elapsedRatio * 0.25;
-        sc.fog.color.set(state.scene.act.sky[0]);
+        sc.userData.sun.position.set(6 - elapsedRatio * 6.5, 10 - elapsedRatio * 3.0, 7 - elapsedRatio * 1.5);
+        sc.userData.sun.intensity = 1.85 - elapsedRatio * 0.22;
       }
     }
-    const skyColor = preset ? new THREE.Color(preset.sky) : new THREE.Color(state.scene.act.sky[0]);
-    this.renderer.setClearColor(skyColor, 1);
+    this.renderer.setClearColor(0x4a301e, 1);
 
     if (this.swabMesh) {
-      this.swabMesh.visible = state.phase === 'play' && state.swabZ > -3.4;
+      this.swabMesh.visible = !state.hideRiftBar && state.phase === 'play' && state.swabZ > -3.4;
       this.swabMesh.position.z = state.swabZ;
     }
 
@@ -244,8 +247,8 @@ export class Stage3D {
       drawOpticalLoupe(ctx, this.webglCanvas, RIGHT_RECT.x + loupeRel.u * RIGHT_RECT.w, RIGHT_RECT.y + loupeRel.v * RIGHT_RECT.h);
     }
 
-    drawFrame(ctx, LEFT_RECT, 'ERA I · ORIGINAL TIMELINE', state.scene.act.trim);
-    drawFrame(ctx, RIGHT_RECT, 'ERA II · CHRONO-RIFT SWEEPS GROUND', state.scene.act.trim);
+    drawFrame(ctx, LEFT_RECT, 'ERA I · MASTER DIORAMA', state.scene.act.trim);
+    drawFrame(ctx, RIGHT_RECT, 'ERA II · SUSPECT COPY', state.scene.act.trim);
     drawRiftBadge(ctx, RIGHT_RECT, state);
     drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman, state.astrolabeCharge || 0);
     drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
