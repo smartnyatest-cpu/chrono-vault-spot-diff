@@ -1,0 +1,281 @@
+/**
+ * Dual-turntable Three.js WebGL stage renderer + 3D Raycaster hit-testing.
+ */
+
+import * as THREE from 'three';
+import { buildDioramaGroup, disposeGroup } from '../world/dioramaBuilder.js';
+import { drawCenterCandle, drawRiftBadge, drawRotationDial } from './candleTimer.js';
+import { drawDossierStrip, drawEndOverlay } from './dossierStrip.js';
+import {
+  drawCallout,
+  drawCleanedMarker,
+  drawFoundMarker,
+  drawFrame,
+  drawHintReticle,
+  drawMissRipple,
+  drawTwinCursor,
+  drawUvReveal,
+} from './overlayMarkers.js';
+import { LEFT_RECT, RIGHT_RECT, SKY_PRESETS } from './stageConfig.js';
+
+const XRAY_MAT = new THREE.MeshStandardMaterial({
+  color: 0x93c5fd,
+  transparent: true,
+  opacity: 0.28,
+  roughness: 0.3,
+  metalness: 0.1,
+  depthWrite: false,
+});
+
+export class Stage3D {
+  constructor(webglCanvas, overlayCanvas) {
+    this.webglCanvas = webglCanvas;
+    this.overlayCanvas = overlayCanvas;
+    this.ctx = overlayCanvas.getContext('2d');
+    this.raycaster = new THREE.Raycaster();
+    this.lastXrayApplied = false;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer.setSize(1280, 680, false);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.setScissorTest(true);
+
+    this.camera = new THREE.PerspectiveCamera(38, 560 / 490, 0.1, 60);
+    this.camera.position.set(0, 5.2, 8.6);
+    this.camera.lookAt(0, 0.35, 0);
+
+    this.leftScene = this.createLitScene();
+    this.rightScene = this.createLitScene();
+    this.leftGroup = null;
+    this.rightGroup = null;
+
+    const swabMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      emissive: 0x0d9488,
+      emissiveIntensity: 1.05,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const ribbonMat = new THREE.MeshStandardMaterial({
+      color: 0x8b5cf6,
+      emissive: 0x6d28d9,
+      emissiveIntensity: 0.75,
+      transparent: true,
+      opacity: 0.36,
+    });
+    this.swabMesh = new THREE.Group();
+    const coreBar = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.14, 0.18), swabMat);
+    const trailRibbon = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.04, 0.72), ribbonMat);
+    trailRibbon.position.set(0, -0.02, -0.36);
+    this.swabMesh.add(coreBar, trailRibbon);
+    this.swabMesh.position.set(0, 0.14, -3.4);
+    this.rightScene.add(this.swabMesh);
+  }
+
+  createLitScene() {
+    const s = new THREE.Scene();
+    s.fog = new THREE.FogExp2(0x172554, 0.022);
+    const hemi = new THREE.HemisphereLight(0xfff5e0, 0x1e293b, 0.9);
+    s.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff3d6, 1.55);
+    sun.position.set(5, 9, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    s.add(sun);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.48);
+    rim.position.set(-5, 4, -6);
+    s.add(rim);
+    s.userData = { hemi, sun };
+    return s;
+  }
+
+  loadDiorama(sceneData) {
+    if (this.leftGroup) { this.leftScene.remove(this.leftGroup); disposeGroup(this.leftGroup); }
+    if (this.rightGroup) { this.rightScene.remove(this.rightGroup); disposeGroup(this.rightGroup); }
+    this.leftGroup = buildDioramaGroup(sceneData, false);
+    this.rightGroup = buildDioramaGroup(sceneData, true);
+    this.leftScene.add(this.leftGroup);
+    this.rightScene.add(this.rightGroup);
+    this.lastXrayApplied = false;
+  }
+
+  projectDiffToPlate(diff, rect, yaw, isRight = false) {
+    if (!this.leftGroup) return null;
+    const ox = isRight && diff.category === 'moved' ? 0.44 : 0;
+    const oy = isRight && diff.category === 'lifted' ? 0.44 : 0;
+    const v = new THREE.Vector3(diff.x + ox, diff.y + oy, diff.z);
+    v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    v.project(this.camera);
+    return {
+      x: rect.x + (v.x * 0.5 + 0.5) * rect.w,
+      y: rect.y + (-v.y * 0.5 + 0.5) * rect.h,
+      depth: v.z,
+    };
+  }
+
+  raycastDiffOnPlate(x, y, rect) {
+    const group = rect === RIGHT_RECT ? this.rightGroup : this.leftGroup;
+    if (!group) return null;
+    group.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
+    const ndcX = ((x - rect.x) / rect.w) * 2 - 1;
+    const ndcY = -((y - rect.y) / rect.h) * 2 + 1;
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    const hits = this.raycaster.intersectObjects(group.children, true);
+    for (const hit of hits) {
+      let cur = hit.object;
+      while (cur && cur !== group) {
+        if (cur.userData && cur.userData.diffId) return cur.userData.diffId;
+        cur = cur.parent;
+      }
+    }
+    return null;
+  }
+
+  applyXray(active) {
+    if (active === this.lastXrayApplied) return;
+    this.lastXrayApplied = active;
+    for (const grp of [this.leftGroup, this.rightGroup]) {
+      if (!grp) continue;
+      grp.traverse((obj) => {
+        if (!obj.isMesh || obj.userData._isOutline) return;
+        if (active) {
+          if (!obj.userData._origMat) obj.userData._origMat = obj.material;
+          obj.material = XRAY_MAT;
+        } else if (obj.userData._origMat) {
+          obj.material = obj.userData._origMat;
+        }
+      });
+    }
+  }
+
+  render(state, nowSec) {
+    const W = 1280;
+    const H = 680;
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, W, H);
+    if (state.viewMode === 'gallery' || state.viewMode === 'codex') return;
+
+    this.renderer.setScissor(0, 0, W, H);
+    this.renderer.setViewport(0, 0, W, H);
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.clear();
+    if (!state.scene || !this.leftGroup || !this.rightGroup) return;
+
+    const dist = state.cameraZoom ?? 7.7;
+    const pitch = state.cameraPitch ?? 0.5;
+    this.camera.position.set(0, Math.sin(pitch) * dist, Math.cos(pitch) * dist);
+    this.camera.lookAt(0, 0.35, 0);
+
+    this.leftGroup.rotation.y = state.turntableYaw;
+    this.rightGroup.rotation.y = state.turntableYaw;
+    this.applyXray(state.xrayActive);
+
+    for (const grp of [this.leftGroup, this.rightGroup]) {
+      grp.traverse((obj) => {
+        if (obj.name === 'windmillHub') obj.rotation.z = nowSec * 1.1;
+        else if (obj.name === 'chronoAstrolabe') {
+          obj.rotation.y = nowSec * (state.riftFreezeTimer > 0 ? 2.4 : 0.6);
+          obj.position.y = 2.65 + Math.sin(nowSec * 1.4) * 0.08;
+        } else if (obj.name === 'heroSpin') obj.rotation.y = nowSec * 0.9;
+        else if (obj.name === 'heroPulse') {
+          obj.rotation.y = nowSec * 0.7;
+          obj.position.y = 0.7 + Math.sin(nowSec * 2.2) * 0.07;
+        } else if (obj.name === 'skyClouds') obj.position.y = Math.sin(nowSec * 0.9) * 0.08;
+        else if (obj.name === 'weatherParticles') obj.rotation.y = nowSec * 0.25;
+        else if (obj.userData?.kind === 'boat') obj.rotation.z = Math.sin(nowSec * 1.7 + obj.position.x) * 0.05;
+      });
+    }
+
+    const preset = state.skyPreset ? SKY_PRESETS[state.skyPreset] : null;
+    for (const sc of [this.leftScene, this.rightScene]) {
+      if (preset && sc.userData.hemi) {
+        sc.userData.hemi.color.setHex(preset.hemiSky);
+        sc.userData.hemi.groundColor.setHex(preset.hemiGnd);
+        sc.userData.sun.color.setHex(preset.sunColor);
+        sc.userData.sun.intensity = preset.sunInt;
+        sc.fog.color.setHex(preset.fog);
+      } else if (!preset && sc.userData.hemi) {
+        sc.userData.hemi.color.setHex(0xfff5e0);
+        sc.userData.hemi.groundColor.setHex(0x1e293b);
+        sc.userData.sun.color.setHex(0xfff3d6);
+        sc.userData.sun.intensity = 1.55;
+        sc.fog.color.set(state.scene.act.sky[0]);
+      }
+    }
+    const skyColor = preset ? new THREE.Color(preset.sky) : new THREE.Color(state.scene.act.sky[0]);
+    this.renderer.setClearColor(skyColor, 1);
+
+    if (this.swabMesh) {
+      this.swabMesh.visible = state.phase === 'play' && state.swabZ > -3.4;
+      this.swabMesh.position.z = state.swabZ;
+    }
+
+    const webglY = H - (LEFT_RECT.y + LEFT_RECT.h);
+    this.renderer.setViewport(LEFT_RECT.x, webglY, LEFT_RECT.w, LEFT_RECT.h);
+    this.renderer.setScissor(LEFT_RECT.x, webglY, LEFT_RECT.w, LEFT_RECT.h);
+    this.renderer.render(this.leftScene, this.camera);
+
+    this.renderer.setViewport(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
+    this.renderer.setScissor(RIGHT_RECT.x, webglY, RIGHT_RECT.w, RIGHT_RECT.h);
+    this.renderer.render(this.rightScene, this.camera);
+
+    drawFrame(ctx, LEFT_RECT, 'ERA I · ORIGINAL TIMELINE', state.scene.act.trim);
+    drawFrame(ctx, RIGHT_RECT, 'ERA II · CHRONO-RIFT SWEEPS GROUND', state.scene.act.trim);
+    drawRiftBadge(ctx, RIGHT_RECT, state);
+    drawRotationDial(ctx, W / 2, LEFT_RECT.y + 24, state.turntableYaw, state.scene.act.roman, state.astrolabeCharge || 0);
+    drawCenterCandle(ctx, W / 2, LEFT_RECT.y, state, nowSec);
+
+    if (state.uvTarget && !state.uvTarget.found) {
+      const lp = this.projectDiffToPlate(state.uvTarget, LEFT_RECT, state.turntableYaw, false);
+      const rp = this.projectDiffToPlate(state.uvTarget, RIGHT_RECT, state.turntableYaw, true);
+      if (lp) drawUvReveal(ctx, lp.x, lp.y, nowSec);
+      if (rp) drawUvReveal(ctx, rp.x, rp.y, nowSec);
+    }
+
+    for (const diff of state.scene.differences) {
+      const lp = this.projectDiffToPlate(diff, LEFT_RECT, state.turntableYaw, false);
+      const rp = this.projectDiffToPlate(diff, RIGHT_RECT, state.turntableYaw, true);
+      if (diff.found) {
+        if (lp) drawFoundMarker(ctx, lp.x, lp.y, diff.num, nowSec - diff.foundAt);
+        if (rp) drawFoundMarker(ctx, rp.x, rp.y, diff.num, nowSec - diff.foundAt);
+      } else if (diff.cleaned && rp) {
+        drawCleanedMarker(ctx, rp.x, rp.y);
+      }
+    }
+
+    if (state.hintTarget && !state.hintTarget.found) {
+      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 5.5);
+      const lp = this.projectDiffToPlate(state.hintTarget, LEFT_RECT, state.turntableYaw, false);
+      const rp = this.projectDiffToPlate(state.hintTarget, RIGHT_RECT, state.turntableYaw, true);
+      if (lp) drawHintReticle(ctx, lp.x, lp.y, pulse, nowSec);
+      if (rp) drawHintReticle(ctx, rp.x, rp.y, pulse, nowSec);
+    }
+
+    if (state.hoverRel && state.phase === 'play') {
+      drawTwinCursor(ctx, LEFT_RECT.x + state.hoverRel.u * LEFT_RECT.w, LEFT_RECT.y + state.hoverRel.v * LEFT_RECT.h);
+      drawTwinCursor(ctx, RIGHT_RECT.x + state.hoverRel.u * RIGHT_RECT.w, RIGHT_RECT.y + state.hoverRel.v * RIGHT_RECT.h);
+    }
+
+    for (const m of state.misses) drawMissRipple(ctx, m.x, m.y, m.age);
+    for (const p of state.particles || []) {
+      const a = 1 - p.age / p.life;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.8 * a + 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    for (const c of state.callouts) drawCallout(ctx, c);
+
+    drawDossierStrip(ctx, state);
+    if (state.phase === 'solved' || state.phase === 'timeout') {
+      drawEndOverlay(ctx, state);
+    }
+  }
+}
