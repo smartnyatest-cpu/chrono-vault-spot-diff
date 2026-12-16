@@ -73,12 +73,12 @@ export function render3dCodex(stage3d) {
 
   ctx.textAlign = 'left';
   ctx.font = 'bold 24px Georgia, serif';
-  ctx.fillStyle = '#fbbf24';
-  ctx.fillText("THE 3D FORGER'S CODEX", 36, 40);
+  ctx.fillStyle = '#2dd4bf';
+  ctx.fillText('THE 3D TEMPORAL CODEX', 36, 40);
 
   ctx.font = '600 13px system-ui, sans-serif';
   ctx.fillStyle = '#a69982';
-  ctx.fillText('20 semantic 3D forgery kinds rendered live from twin turntables', 370, 38);
+  ctx.fillText('20 semantic 3D chrono-anomaly kinds rendered live from twin timelines', 370, 38);
 
   const renderer = stage3d.renderer;
   const lScene = stage3d.createLitScene();

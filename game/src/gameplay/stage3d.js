@@ -498,11 +498,11 @@ export class Stage3D {
     const dx = 820;
     ctx.textAlign = 'left';
     ctx.font = '600 10px system-ui, sans-serif';
-    ctx.fillStyle = '#d4a853';
-    ctx.fillText('SABOTEUR DEDUCTION', dx, y + 48);
+    ctx.fillStyle = '#2dd4bf';
+    ctx.fillText('CHRONO-AGENT DEDUCTION', dx, y + 48);
     ctx.font = 'bold 14px Georgia, serif';
     ctx.fillStyle = sus ? sus.accent : '#f4ead2';
-    ctx.fillText(sus ? `${sus.name} (${counts[suspect]} slips)` : 'Gather slips to unmask forger', dx, y + 68);
+    ctx.fillText(sus ? `${sus.name} (${counts[suspect]} rifts)` : 'Seal rifts to identify agent', dx, y + 68);
     ctx.font = '11px system-ui, sans-serif';
     ctx.fillStyle = '#a69982';
     ctx.fillText(sus ? sus.specialty : '180 3D dioramas · 1,620+ differences · 20 kinds', dx, y + 88);
