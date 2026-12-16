@@ -342,6 +342,7 @@ function applyShotQuery() {
   if (shot === 'gallery' || shot === 'codex') {
     state.viewMode = shot;
     state.frozen = true;
+    syncHud();
     return;
   }
 
