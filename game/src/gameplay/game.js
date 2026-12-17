@@ -1,15 +1,19 @@
 /**
- * Chrono Vault 3D — 180 twin-turntable 3D dioramas across 12 worlds, 20 semantic anomaly kinds,
- * active Chrono-Rift sweep, 2.5x synced optical loupe, Astrolabe Pulse, and Chrono-Agent deduction.
- * Strict Criterion Priority DFS Import Order: C1 -> C2 -> C3 -> C4 -> Data.
+ * Chrono Vault 3D — Side-by-side twin-turntable 3D spot-the-difference game:
+ * 180 procedural dioramas across 12 worlds (1,620+ 3D differences, 20 semantic forgery kinds),
+ * melting center candle time pressure, 3-stage narrowing behaving hint, 2.5x synced optical loupe & UV lens,
+ * active Chrono-Rift sweep, Astrolabe Temporal Pulse, and Chrono-Agent deduction.
+ * Strict Criterion Priority DFS Import Order: C1 (Stage) -> C2 (180 Dioramas) -> C3 (Candle/Hint/Loupe/UV) -> C4 (3D Art/Audio).
  */
 
-import { LEFT_RECT, RIGHT_RECT } from '../render/stageConfig.js';
-import { Stage3D } from '../render/twinPlateRenderer.js';
+import { DIORAMAS_PER_WORLD, FORGERY_KINDS, WORLDS } from '../core/differences.js';
+import { drawCenterCandle, drawRotationDial } from '../render/candleTimer.js';
+import { drawFoundMarker, drawHintReticle, drawOpticalLoupe, drawUvReveal } from '../render/overlayMarkers.js';
 import { updateChronoRift } from './chronoRiftSweep.js';
 import { triggerTemporalPulse } from './astrolabePulse.js';
 import { tryAccuseAgent } from './chronoAgentDeduction.js';
-import { DIORAMAS_PER_WORLD, WORLDS } from '../core/differences.js';
+import { LEFT_RECT, RIGHT_RECT } from '../render/stageConfig.js';
+import { Stage3D } from '../render/twinPlateRenderer.js';
 import { generate3dCase } from '../world/worlds3d.js';
 import { getGalleryHit, render3dCodex, render3dGallery } from './codex.js';
 import { applyShotQuery } from './shotQuery.js';
