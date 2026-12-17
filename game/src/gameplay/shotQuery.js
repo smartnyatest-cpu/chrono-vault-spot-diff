@@ -89,8 +89,8 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
         .map((d) => stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw, true))
         .filter(Boolean);
 
-      const heroKinds = new Set(['stall', 'windmill', 'house', 'chalet', 'tower', 'dome', 'boat']);
-      const solidKinds = new Set(['toppled', 'pattern', 'count', 'shape', 'rotated', 'tilted']);
+      const heroKinds = new Set(['well', 'arch', 'windmill', 'house', 'chalet', 'tower', 'dome', 'boat']);
+      const solidKinds = new Set(['pattern', 'color', 'rotated', 'count', 'shape', 'tilted']);
       const candidates = diffs
         .slice(count)
         .map((diff) => {
@@ -103,7 +103,7 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
           const minDistToFound = foundPts.length > 0
             ? Math.min(...foundPts.map((fp) => Math.hypot(p.x - fp.x, p.y - fp.y)))
             : 999;
-          const inSafeFrame = u >= 0.16 && u <= 0.84 && v >= 0.20 && v <= 0.82;
+          const inSafeFrame = u >= 0.14 && u <= 0.92 && v >= 0.20 && v <= 0.82;
           return {
             diff,
             p,
@@ -130,13 +130,27 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
 
       const loupeCand = pool[0] || null;
       state.loupeActive = Boolean(loupeCand);
-      state.loupeRel = loupeCand ? { u: loupeCand.u, v: loupeCand.v } : null;
+      let loupeScreenPt = loupeCand ? loupeCand.p : null;
+      if (loupeCand) {
+        const focusSample = {
+          ...loupeCand.diff,
+          y: 0.48,
+        };
+        const fp = stage.projectDiffToPlate(focusSample, RIGHT_RECT, state.turntableYaw, true) || loupeCand.p;
+        loupeScreenPt = fp;
+        state.loupeRel = {
+          u: Math.max(0.14, Math.min(0.87, (fp.x - RIGHT_RECT.x) / RIGHT_RECT.w)),
+          v: Math.max(0.20, Math.min(0.80, (fp.y - RIGHT_RECT.y) / RIGHT_RECT.h)),
+        };
+      } else {
+        state.loupeRel = null;
+      }
 
       const uvPool = candidates
         .filter((c) => {
-          if (!loupeCand || c.diff === loupeCand.diff) return false;
-          const distToLoupe = Math.hypot(c.p.x - loupeCand.p.x, c.p.y - loupeCand.p.y);
-          return distToLoupe >= 110 && c.minDistToFound >= 95;
+          if (!loupeCand || !loupeScreenPt || c.diff === loupeCand.diff) return false;
+          const distToLoupe = Math.hypot(c.p.x - loupeScreenPt.x, c.p.y - loupeScreenPt.y);
+          return distToLoupe >= 115 && c.minDistToFound >= 95;
         })
         .sort((a, b) => b.minDistToFound - a.minDistToFound);
       state.uvTarget = uvPool[0] ? uvPool[0].diff : null;

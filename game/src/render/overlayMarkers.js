@@ -74,9 +74,9 @@ export function drawFrame(ctx, rect, label, trim) {
   ctx.restore();
 }
 
-export function drawOpticalLoupe(ctx, webglCanvas, x, y, label = '2.5× LOUPE') {
-  const r = 52;
-  const zoom = 2.5;
+export function drawOpticalLoupe(ctx, webglCanvas, x, y, label = '2.0× LOUPE') {
+  const r = 56;
+  const zoom = 1.75;
   const scaleX = webglCanvas.width / ctx.canvas.width;
   const scaleY = webglCanvas.height / ctx.canvas.height;
   const sw = (r * 2 * scaleX) / zoom;

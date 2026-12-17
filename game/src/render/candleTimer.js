@@ -37,8 +37,8 @@ export function drawRotationDial(ctx, cx, cy, yaw, roman, charge = 0) {
 export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
   ctx.save();
   const ratio = Math.max(0, Math.min(1, state.timeLeft / state.scene.timeLimit));
-  const visualRatio = Math.max(0.14, Math.min(1, 0.14 + ratio * 0.86));
-  const candleH = 350 * visualRatio;
+  const visualRatio = Math.max(0.10, Math.min(1, 0.08 + ratio * 0.74));
+  const candleH = 330 * visualRatio;
   const baseY = topY + 490 - 20;
   const flameY = baseY - candleH;
   // Ornate brass candleholder dish + melted warm wax pool
@@ -50,9 +50,9 @@ export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
   ctx.beginPath();
   ctx.ellipse(cx, baseY + 2, 15, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#ead9b7';
+  ctx.fillStyle = '#efe2c6';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 1, 11, 3.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY + 1, 13.5, 4.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Candle shaft + sculpted wax drips cascading down
@@ -62,9 +62,9 @@ export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
   ctx.fill();
   ctx.fillStyle = '#e5d1aa';
   ctx.beginPath();
-  ctx.roundRect(cx - 6.5, flameY + 3, 4, Math.min(38, candleH * 0.36), 2);
-  ctx.roundRect(cx + 2.5, flameY + 2, 4, Math.min(28, candleH * 0.28), 2);
-  ctx.roundRect(cx - 1.5, flameY + 5, 3, Math.min(18, candleH * 0.18), 1.5);
+  ctx.roundRect(cx - 6.5, flameY + 3, 4.2, Math.min(44, candleH * 0.44), 2);
+  ctx.roundRect(cx + 2.5, flameY + 2, 4.2, Math.min(34, candleH * 0.34), 2);
+  ctx.roundRect(cx - 1.5, flameY + 5, 3.2, Math.min(24, candleH * 0.24), 1.5);
   ctx.fill();
 
   // Charred wick
@@ -77,7 +77,7 @@ export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
 
   // Warm glowing radial flame halo (stronger when low!)
   const flicker = Math.sin(nowSec * 14) * 1.4;
-  const haloR = ratio < 0.38 ? 38 : 30;
+  const haloR = ratio < 0.38 ? 42 : 30;
   const halo = ctx.createRadialGradient(cx, flameY - 12, 2, cx, flameY - 12, haloR);
   halo.addColorStop(0, 'rgba(251, 191, 36, 0.68)');
   halo.addColorStop(0.45, 'rgba(245, 158, 11, 0.28)');

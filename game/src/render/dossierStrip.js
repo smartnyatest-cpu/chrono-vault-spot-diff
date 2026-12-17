@@ -15,12 +15,12 @@ const AGENT_TRAITS = {
 
 function compactLogText(d) {
   const lbl = d.label || '';
-  if (lbl.startsWith('Clocktower')) return d.category === 'extra' ? 'spire shifted' : 'clocktower altered';
+  if (lbl.startsWith('Clocktower')) return d.category === 'extra' ? 'clock spire shifted' : 'clocktower altered';
   if (lbl.startsWith('Townhouse')) {
-    return d.category === 'missing' ? 'roof missing' : d.category === 'doubled' ? 'facade doubled' : 'facade changed';
+    return d.category === 'missing' ? 'chalet roof gone' : d.category === 'doubled' ? 'gable doubled' : 'facade altered';
   }
-  if (lbl.startsWith('Market Stall')) return d.category === 'lifted' ? 'awning lifted' : 'stall altered';
-  if (lbl.startsWith('Windmill')) return d.category === 'rotated' ? 'sails rotated' : 'windmill altered';
+  if (lbl.startsWith('Market Stall')) return d.category === 'lifted' ? 'pier awning lifted' : 'stall altered';
+  if (lbl.startsWith('Windmill')) return d.category === 'rotated' ? 'mill sails turned' : 'windmill altered';
   if (lbl.startsWith('Pine Tree')) return d.category === 'tilted' ? 'pine tilted' : 'pine altered';
   return d.logText.replace(' (round the back)', '').replace(/\bthe /g, '');
 }
