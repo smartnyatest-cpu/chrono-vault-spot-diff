@@ -28,7 +28,7 @@ export function buildWorldTerrain(worldId, groundColor, getMat) {
     // Sunlit harbor water bay on the front-right rim + timber pier
     const waterArc = new THREE.Mesh(
       new THREE.CylinderGeometry(3.34, 3.34, 0.04, 32, 1, false, 0.1, Math.PI * 0.65),
-      new THREE.MeshStandardMaterial({ color: '#3b82b6', map: getProceduralTexture('water', '#3b82b6'), roughness: 0.28, metalness: 0.2 }),
+      getMat('#3b82b6', { tex: 'water', rough: 0.28, metal: 0.18 }),
     );
     waterArc.position.y = 0.04;
     waterArc.receiveShadow = true;
@@ -36,7 +36,7 @@ export function buildWorldTerrain(worldId, groundColor, getMat) {
 
     const pier = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.14, 1.45),
-      new THREE.MeshStandardMaterial({ color: '#b07b48', map: getProceduralTexture('wood', '#b07b48'), roughness: 0.72 }),
+      getMat('#b07b48', { tex: 'wood', rough: 0.86, bumpScale: 0.045 }),
     );
     pier.position.set(1.55, 0.08, 1.65);
     pier.receiveShadow = true;

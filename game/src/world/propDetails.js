@@ -134,11 +134,15 @@ export function buildDetailProp(g, prop, ctx) {
       break;
     }
     case 'tree': {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.56, 8), getMat('#6b3f1d', { opacity }));
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.14, 0.56, 8),
+        getMat('#6b3f1d', { tex: 'wood', rough: 0.9, opacity }),
+      );
       trunk.position.y = 0.28;
       trunk.castShadow = true;
       g.add(trunk);
-      const shades = ['#2e7d32', '#43a047', '#558b2f', '#66bb6a'];
+      const overrideTint = cat === 'faded' || cat === 'blank' || cat === 'greyed' || cat === 'color' || cat === 'swapped';
+      const shades = overrideTint ? [ctx.color] : ['#2e7d32', '#3d8b40', '#4f822b', '#5da657'];
       const puffs = [
         [0, 0.72, 0, 0.34],
         [-0.22, 0.62, 0.12, 0.25],
@@ -146,12 +150,17 @@ export function buildDetailProp(g, prop, ctx) {
         [0.05, 0.94, 0.06, 0.24],
         [-0.12, 0.82, -0.16, 0.22],
       ];
-      puffs.forEach(([px, py, pz, r], idx) => {
-        const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 9), getMat(shades[idx % shades.length], { opacity }));
+      const countPuffs = omitTop ? 3 : puffs.length;
+      for (let idx = 0; idx < countPuffs; idx++) {
+        const [px, py, pz, r] = puffs[idx];
+        const blob = new THREE.Mesh(
+          new THREE.SphereGeometry(r, 10, 9),
+          getMat(shades[idx % shades.length], { tex: 'foliage', rough: 0.94, bumpScale: 0.065, opacity }),
+        );
         blob.position.set(px, py, pz);
         blob.castShadow = true;
         g.add(blob);
-      });
+      }
       break;
     }
     case 'mushroom': {

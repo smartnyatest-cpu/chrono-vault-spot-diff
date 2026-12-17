@@ -246,22 +246,32 @@ export function drawCallout(ctx, c) {
   if (t >= 1) return;
   ctx.save();
   ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
-  ctx.font = '700 12px system-ui, sans-serif';
-  const tw = ctx.measureText(c.text).width + 18;
-  const minX = c.x >= RIGHT_RECT.x ? RIGHT_RECT.x + 10 : 20;
-  const maxX = c.x <= LEFT_RECT.x + LEFT_RECT.w ? LEFT_RECT.x + LEFT_RECT.w - 10 - tw : 1260 - tw;
+  ctx.font = '800 14px system-ui, -apple-system, sans-serif';
+  const tw = Math.ceil(ctx.measureText(c.text).width) + 24;
+  const bh = 28;
+  const inRight = c.x >= RIGHT_RECT.x;
+  const minX = inRight ? RIGHT_RECT.x + 12 : LEFT_RECT.x + 12;
+  const maxX = inRight ? RIGHT_RECT.x + RIGHT_RECT.w - 12 - tw : LEFT_RECT.x + LEFT_RECT.w - 12 - tw;
   const bx = Math.max(minX, Math.min(maxX, c.x - tw / 2));
-  const by = c.y - 36 - t * 18;
-  ctx.fillStyle = 'rgba(20, 16, 10, 0.94)';
+  const rawY = c.y - 36 - t * 18;
+  const by = Math.max(RIGHT_RECT.y + 16, Math.min(RIGHT_RECT.y + RIGHT_RECT.h - bh - 12, rawY));
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = 'rgba(20, 15, 9, 0.95)';
   ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(bx, by, tw, 24, 6);
+  ctx.roundRect(bx, by, tw, bh, 8);
   ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
   ctx.stroke();
-  ctx.fillStyle = '#fef3c7';
+
+  ctx.fillStyle = '#fde047';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(c.text, bx + tw / 2, by + 12.5);
+  ctx.fillText(c.text, bx + tw / 2, by + bh / 2 + 0.5);
   ctx.restore();
 }

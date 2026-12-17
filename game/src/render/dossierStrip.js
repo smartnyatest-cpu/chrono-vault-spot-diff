@@ -51,21 +51,21 @@ export function drawDossierStrip(ctx, state) {
     : `Q / E ROTATE 360°  ·  ALL BACK SLIPS FOUND  ·  ${frontUnfound} IN FRONT`;
   ctx.fillText(backLabel, 820, y + 20.5);
 
-  const shortLogs = foundList.slice(-3).map((d) => `(${d.num}) ${d.logText.replace(' (round the back)', '')}`);
+  const shortLogs = foundList.slice(-3).map((d) => `(${d.num}) ${d.logText.replace(' (round the back)', '').replace(/\bthe /g, '')}`);
   let foundLogs = shortLogs.join('  ·  ');
-  ctx.font = 'italic 12px Georgia, serif';
-  while (foundLogs.length > 10 && ctx.measureText(foundLogs).width > 620) {
+  ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+  while (foundLogs.length > 10 && ctx.measureText(foundLogs).width > 626) {
     foundLogs = foundLogs.slice(0, -4) + '…';
   }
-  ctx.font = '800 11px system-ui, sans-serif';
+  ctx.font = '800 11.5px system-ui, -apple-system, sans-serif';
   ctx.fillStyle = '#93c5fd';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText('EVIDENCE LOG', 66, y + 23);
-  ctx.font = 'italic 12px Georgia, serif';
-  ctx.fillStyle = foundLogs ? '#f4ead2' : '#c8bba4';
+  ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = foundLogs ? '#fef3c7' : '#d6cbb4';
   const hidingCue = backUnfound > 0 ? `still hiding — ${backUnfound} round the back` : 'drag or press Q/E to rotate 360°';
-  ctx.fillText(foundLogs || hidingCue, 166, y + 23);
+  ctx.fillText(foundLogs || hidingCue, 168, y + 23);
 
   const diffs = state.scene.differences;
   const gap = 7;

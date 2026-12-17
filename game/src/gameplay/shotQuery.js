@@ -14,7 +14,10 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
     onSyncHud();
     if (res.passed) {
       state.callouts.push({ x: RIGHT_RECT.x + 140, y: RIGHT_RECT.y + 52, text: `SELFTEST PASS (${res.totalDiffs} diffs)`, age: 0.1 });
+    } else {
+      state.callouts.push({ x: RIGHT_RECT.x + 160, y: RIGHT_RECT.y + 52, text: `SELFTEST occ=${res.occluded} oob=${res.outOfBounds}`, age: 0.1 });
     }
+    console.log('SELFTEST_RESULT', JSON.stringify(res));
     return;
   }
 
@@ -52,11 +55,26 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
     state.hideRiftBar = true; // Keep screenshots crisp without cyan glitch bar
 
     if (shot === 'play') {
-      // 1-cover.jpg locked 100% clean: NO Loupe, NO UV lens, NO cyan sweep bar
+      // 1-cover.jpg locked 100% clean: NO Loupe, NO UV lens, NO cyan sweep bar,
+      // plus satisfying floating score pop (+500 x3) right near finding #3
       state.loupeActive = false;
       state.loupeRel = null;
       state.uvTarget = null;
       state.skyPreset = 'daylight';
+
+      if (count >= 3) {
+        stage.camera.position.set(0, Math.sin(state.cameraPitch) * state.cameraZoom, Math.cos(state.cameraPitch) * state.cameraZoom);
+        stage.camera.lookAt(0, 0.2, 0);
+        stage.camera.updateMatrixWorld(true);
+        const rp3 = stage.projectDiffToPlate(diffs[2], RIGHT_RECT, state.turntableYaw, true);
+        if (rp3) {
+          state.callouts.push({ x: rp3.x + 38, y: rp3.y - 24, text: '+500 ×3', age: 0.15 });
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2;
+            state.particles.push({ x: rp3.x + Math.cos(a) * 34, y: rp3.y + Math.sin(a) * 34, vx: 0, vy: 0, age: 0.15, life: 0.6 });
+          }
+        }
+      }
     } else {
       // 2-backside.jpg showcases 180-deg 3D turntable rotation + non-overlapping 2.5x Loupe + UV Lens
       state.turntableYaw = state.targetYaw = 3.15;
