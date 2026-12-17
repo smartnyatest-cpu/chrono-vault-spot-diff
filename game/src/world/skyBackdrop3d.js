@@ -114,5 +114,48 @@ export function buildHorizonRing() {
     grp.add(tick);
   }
 
+  // Front-left workbench corner: clockmaker's brass drafting square & etched scale marks
+  const ruler = new THREE.Group();
+  ruler.position.set(-2.58, -0.49, 2.82);
+  ruler.rotation.y = 0.72;
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2a1f16, roughness: 0.6, metalness: 0.35 });
+  const armLong = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.04, 0.18), ringMat);
+  armLong.castShadow = true;
+  const armCross = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.055, 0.62), darkMetal);
+  armCross.position.set(-0.46, 0.01, 0.22);
+  armCross.castShadow = true;
+  ruler.add(armLong, armCross);
+  for (let m = 0; m < 5; m++) {
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.01, 0.07), darkMetal);
+    mark.position.set(-0.26 + m * 0.16, 0.022, -0.04);
+    ruler.add(mark);
+  }
+  grp.add(ruler);
+
+  // Front-right workbench corner: handcrafted brass pocket watch & chain loop
+  const watch = new THREE.Group();
+  watch.position.set(2.85, -0.48, 2.68);
+  watch.rotation.y = -0.35;
+  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.09, 24), ringMat);
+  bezel.castShadow = true;
+  const dial = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.34, 0.1, 24),
+    new THREE.MeshStandardMaterial({ color: 0xf7edd5, roughness: 0.55 }),
+  );
+  const hand1 = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.02, 0.24), darkMetal);
+  hand1.position.set(0.04, 0.056, -0.06);
+  hand1.rotation.y = 0.5;
+  const hand2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.18), darkMetal);
+  hand2.position.set(-0.04, 0.056, 0.04);
+  hand2.rotation.y = -0.8;
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 10), ringMat);
+  crown.rotation.x = Math.PI / 2;
+  crown.position.set(0, 0.01, -0.47);
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 16), ringMat);
+  bow.rotation.x = Math.PI / 2;
+  bow.position.set(0, -0.01, -0.58);
+  watch.add(bezel, dial, hand1, hand2, crown, bow);
+  grp.add(watch);
+
   return grp;
 }

@@ -46,7 +46,7 @@ export class Stage3D {
     this.renderer.setScissorTest(true);
 
     this.camera = new THREE.PerspectiveCamera(34, 560 / 490, 0.1, 60);
-    this.camera.position.set(0, 6.2, 9.6);
+    this.camera.position.set(0, 5.4, 8.7);
     this.camera.lookAt(0, 0.2, 0);
 
     this.leftScene = this.createLitScene();
@@ -177,8 +177,8 @@ export class Stage3D {
     this.renderer.clear();
     if (!state.scene || !this.leftGroup || !this.rightGroup) return;
 
-    const dist = state.cameraZoom ?? 11.4;
-    const pitch = state.cameraPitch ?? 0.58;
+    const dist = state.cameraZoom ?? 10.25;
+    const pitch = state.cameraPitch ?? 0.56;
     this.camera.position.set(0, Math.sin(pitch) * dist, Math.cos(pitch) * dist);
     this.camera.lookAt(0, 0.2, 0);
 

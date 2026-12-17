@@ -36,49 +36,64 @@ export function drawRotationDial(ctx, cx, cy, yaw, roman, charge = 0) {
 
 export function drawCenterCandle(ctx, cx, topY, state, nowSec) {
   ctx.save();
-  const ratio = Math.max(0.08, Math.min(1, state.timeLeft / state.scene.timeLimit));
-  const candleH = 350 * ratio;
+  const ratio = Math.max(0, Math.min(1, state.timeLeft / state.scene.timeLimit));
+  const visualRatio = Math.max(0.14, Math.min(1, 0.14 + ratio * 0.86));
+  const candleH = 350 * visualRatio;
   const baseY = topY + 490 - 20;
   const flameY = baseY - candleH;
-  // Ornate brass candleholder dish
+  // Ornate brass candleholder dish + melted warm wax pool
   ctx.fillStyle = '#9a722c';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 5, 19, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY + 5, 20, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#d4a853';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 2, 14, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY + 2, 15, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ead9b7';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 1, 11, 3.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Candle shaft + wax drip details
+  // Candle shaft + sculpted wax drips cascading down
   ctx.fillStyle = '#f6ebd4';
   ctx.beginPath();
-  ctx.roundRect(cx - 6, flameY, 12, candleH, 3);
+  ctx.roundRect(cx - 6.5, flameY, 13, candleH, 3);
   ctx.fill();
-  ctx.fillStyle = '#e7d8b9';
+  ctx.fillStyle = '#e5d1aa';
   ctx.beginPath();
-  ctx.roundRect(cx - 6, flameY + 4, 3.5, Math.min(26, candleH * 0.25), 2);
-  ctx.roundRect(cx + 2.5, flameY + 2, 3.5, Math.min(18, candleH * 0.18), 2);
+  ctx.roundRect(cx - 6.5, flameY + 3, 4, Math.min(38, candleH * 0.36), 2);
+  ctx.roundRect(cx + 2.5, flameY + 2, 4, Math.min(28, candleH * 0.28), 2);
+  ctx.roundRect(cx - 1.5, flameY + 5, 3, Math.min(18, candleH * 0.18), 1.5);
   ctx.fill();
 
-  // Warm radial flame halo
+  // Charred wick
+  ctx.strokeStyle = '#29211a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx, flameY);
+  ctx.lineTo(cx, flameY - 4);
+  ctx.stroke();
+
+  // Warm glowing radial flame halo (stronger when low!)
   const flicker = Math.sin(nowSec * 14) * 1.4;
-  const halo = ctx.createRadialGradient(cx, flameY - 10, 2, cx, flameY - 10, 28);
-  halo.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
-  halo.addColorStop(0.5, 'rgba(245, 158, 11, 0.18)');
+  const haloR = ratio < 0.38 ? 38 : 30;
+  const halo = ctx.createRadialGradient(cx, flameY - 12, 2, cx, flameY - 12, haloR);
+  halo.addColorStop(0, 'rgba(251, 191, 36, 0.68)');
+  halo.addColorStop(0.45, 'rgba(245, 158, 11, 0.28)');
   halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(cx, flameY - 10, 28, 0, Math.PI * 2);
+  ctx.arc(cx, flameY - 12, haloR, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
-  ctx.ellipse(cx + flicker * 0.4, flameY - 11, 5, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + flicker * 0.4, flameY - 12, 5.5, 10, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#fef3c7';
   ctx.beginPath();
-  ctx.ellipse(cx + flicker * 0.3, flameY - 9, 2.4, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + flicker * 0.3, flameY - 10, 2.6, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const secs = Math.max(0, Math.ceil(state.timeLeft));

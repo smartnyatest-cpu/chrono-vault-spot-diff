@@ -50,7 +50,7 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
 
     state.streak = Math.min(5, count);
     state.astrolabeCharge = 3;
-    state.timeLeft = 78; // Clean 1:18 LEFT display
+    state.timeLeft = 38; // ~40% candle left (0:38 LEFT) for unmistakable time pressure
     state.swabZ = -4.0;
     state.hideRiftBar = true; // Keep screenshots crisp without cyan glitch bar
 
@@ -89,19 +89,31 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
         .map((d) => stage.projectDiffToPlate(d, RIGHT_RECT, state.turntableYaw, true))
         .filter(Boolean);
 
+      const heroKinds = new Set(['stall', 'windmill', 'house', 'chalet', 'tower', 'dome', 'boat']);
       const solidKinds = new Set(['toppled', 'pattern', 'count', 'shape', 'rotated', 'tilted']);
       const candidates = diffs
         .slice(count)
         .map((diff) => {
           const p = stage.projectDiffToPlate(diff, RIGHT_RECT, state.turntableYaw, true);
           if (!p) return null;
+          const prop = state.scene.props.find((pr) => pr.diff === diff);
+          const propKind = prop ? prop.kind : '';
           const u = (p.x - RIGHT_RECT.x) / RIGHT_RECT.w;
           const v = (p.y - RIGHT_RECT.y) / RIGHT_RECT.h;
           const minDistToFound = foundPts.length > 0
             ? Math.min(...foundPts.map((fp) => Math.hypot(p.x - fp.x, p.y - fp.y)))
             : 999;
           const inSafeFrame = u >= 0.16 && u <= 0.84 && v >= 0.20 && v <= 0.82;
-          return { diff, p, u, v, minDistToFound, inSafeFrame, isSolid: solidKinds.has(diff.category) };
+          return {
+            diff,
+            p,
+            u,
+            v,
+            minDistToFound,
+            inSafeFrame,
+            isHero: heroKinds.has(propKind),
+            isSolid: solidKinds.has(diff.category),
+          };
         })
         .filter(Boolean);
 
@@ -111,6 +123,7 @@ export function applyShotQuery(state, stage, loadCase, setViewMode, onSyncHud) {
         const aClear = a.minDistToFound >= 115 ? 1 : 0;
         const bClear = b.minDistToFound >= 115 ? 1 : 0;
         if (aClear !== bClear) return bClear - aClear;
+        if (a.isHero !== b.isHero) return (b.isHero ? 1 : 0) - (a.isHero ? 1 : 0);
         if (a.isSolid !== b.isSolid) return (b.isSolid ? 1 : 0) - (a.isSolid ? 1 : 0);
         return b.minDistToFound - a.minDistToFound;
       });

@@ -1,10 +1,91 @@
 /**
- * Bottom dossier strip (Temporal Log, Rift cards, interactive Chrono-Agent Accusation)
+ * Bottom dossier strip (compact Evidence Log, Rift cards, illustrated Chrono-Agent Accusation)
  * and diorama completion/timeout overlay.
  */
 
 import { FORGERS, tallyForgerEvidence } from '../core/differences.js';
 import { ACCUSE_BTNS } from './stageConfig.js';
+
+const AGENT_TRAITS = {
+  phantom: 'removes roofs',
+  tinker: 'rotates props',
+  mimic: 'alters hues',
+  eclipse: 'shifts scale',
+};
+
+function compactLogText(d) {
+  const lbl = d.label || '';
+  if (lbl.startsWith('Clocktower')) return d.category === 'extra' ? 'spire shifted' : 'clocktower altered';
+  if (lbl.startsWith('Townhouse')) {
+    return d.category === 'missing' ? 'roof missing' : d.category === 'doubled' ? 'facade doubled' : 'facade changed';
+  }
+  if (lbl.startsWith('Market Stall')) return d.category === 'lifted' ? 'awning lifted' : 'stall altered';
+  if (lbl.startsWith('Windmill')) return d.category === 'rotated' ? 'sails rotated' : 'windmill altered';
+  if (lbl.startsWith('Pine Tree')) return d.category === 'tilted' ? 'pine tilted' : 'pine altered';
+  return d.logText.replace(' (round the back)', '').replace(/\bthe /g, '');
+}
+
+function drawAgentPortrait(ctx, id, cx, cy, r, ruledOut) {
+  const accent = FORGERS[id]?.accent || '#fbbf24';
+  ctx.save();
+  if (ruledOut) ctx.globalAlpha = 0.48;
+
+  // Background portrait medallion
+  ctx.fillStyle = '#18130d';
+  ctx.strokeStyle = ruledOut ? '#64748b' : accent;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Miniature stylized bust & signature accessory
+  ctx.fillStyle = '#f3dfc1';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 1, r * 0.46, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (id === 'phantom') {
+    // Sky-blue cowl + domino eye mask
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 0.5, r * 0.72, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(cx - 4, cy - 0.5, 8, 2.5);
+  } else if (id === 'tinker') {
+    // Amber cap + brass twin goggles
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(cx - 5, cy - 6, 10, 4);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx - 2.2, cy + 0.2, 2.1, 0, Math.PI * 2);
+    ctx.arc(cx + 2.2, cy + 0.2, 2.1, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (id === 'mimic') {
+    // Violet tilted beret + palette glint
+    ctx.fillStyle = '#c084fc';
+    ctx.beginPath();
+    ctx.ellipse(cx + 1, cy - 4.2, r * 0.65, 3, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ec4899';
+    ctx.beginPath();
+    ctx.arc(cx - 2.5, cy + 3.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Emerald watchman hat + gold monocle
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(cx - 6, cy - 3.5, 12, 1.8);
+    ctx.fillRect(cx - 4, cy - 7, 8, 3.5);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy + 0.5, 2.4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 export function drawDossierStrip(ctx, state) {
   const y = 550;
@@ -39,21 +120,21 @@ export function drawDossierStrip(ctx, state) {
   ctx.strokeStyle = '#fbbf24';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(808, y + 8, 404, 24, 6);
+  ctx.roundRect(808, y + 7, 404, 22, 6);
   ctx.fill();
   ctx.stroke();
-  ctx.font = '800 11.5px system-ui, sans-serif';
+  ctx.font = '800 11px system-ui, sans-serif';
   ctx.fillStyle = '#fde047';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   const backLabel = backUnfound > 0
     ? `Q / E ROTATE 360°  ·  ${backUnfound} ROUND THE BACK  ·  ${frontUnfound} IN FRONT`
     : `Q / E ROTATE 360°  ·  ALL BACK SLIPS FOUND  ·  ${frontUnfound} IN FRONT`;
-  ctx.fillText(backLabel, 820, y + 20.5);
+  ctx.fillText(backLabel, 820, y + 18.5);
 
-  const shortLogs = foundList.slice(-3).map((d) => `(${d.num}) ${d.logText.replace(' (round the back)', '').replace(/\bthe /g, '')}`);
+  const shortLogs = foundList.slice(-3).map((d) => `(${d.num}) ${compactLogText(d)}`);
   let foundLogs = shortLogs.join('  ·  ');
-  ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+  ctx.font = '600 13.5px system-ui, -apple-system, sans-serif';
   while (foundLogs.length > 10 && ctx.measureText(foundLogs).width > 626) {
     foundLogs = foundLogs.slice(0, -4) + '…';
   }
@@ -62,7 +143,7 @@ export function drawDossierStrip(ctx, state) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText('EVIDENCE LOG', 66, y + 23);
-  ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+  ctx.font = '600 13.5px system-ui, -apple-system, sans-serif';
   ctx.fillStyle = foundLogs ? '#fef3c7' : '#d6cbb4';
   const hidingCue = backUnfound > 0 ? `still hiding — ${backUnfound} round the back` : 'drag or press Q/E to rotate 360°';
   ctx.fillText(foundLogs || hidingCue, 168, y + 23);
@@ -94,45 +175,96 @@ export function drawDossierStrip(ctx, state) {
 
   const { counts } = tallyForgerEvidence(diffs);
   const canAccuse = foundList.length >= 3 && !state.accusedForger;
+
+  // Rule out at most 2 lowest-clue non-culprit agents so 2 active suspects stay in play
+  const ruledOutSet = new Set();
+  if (foundList.length >= 3 && !state.accusedForger) {
+    const candidates = ['phantom', 'tinker', 'mimic', 'eclipse']
+      .filter((id) => id !== state.scene.primaryForger)
+      .sort((a, b) => (counts[a] || 0) - (counts[b] || 0));
+    if (candidates[0]) ruledOutSet.add(candidates[0]);
+    if (candidates[1]) ruledOutSet.add(candidates[1]);
+  }
+
   ctx.textAlign = 'left';
-  ctx.font = '600 10px system-ui, sans-serif';
+  ctx.font = '700 10px system-ui, sans-serif';
   ctx.fillStyle = '#2dd4bf';
   const hdr = state.accusedForger
     ? (state.accusedCorrect ? 'DEDUCTION VERIFIED (+500 BONUS)' : `WRONG AGENT · TRUE: ${FORGERS[state.scene.primaryForger].short.toUpperCase()}`)
     : canAccuse
       ? 'ACCUSE CHRONO-AGENT (+500 BONUS)'
       : `CHRONO-AGENT DEDUCTION (${foundList.length}/3 CLUES)`;
-  ctx.fillText(hdr, 808, y + 43);
+  ctx.fillText(hdr, 808, y + 40);
 
   for (const btn of ACCUSE_BTNS) {
     const f = FORGERS[btn.id];
     const isPicked = state.accusedForger === btn.id;
     const isTrue = state.accusedForger && state.scene.primaryForger === btn.id;
+    const ruledOut = ruledOutSet.has(btn.id);
+
     ctx.fillStyle = isPicked
       ? (state.accusedCorrect ? 'rgba(16, 185, 129, 0.25)' : 'rgba(225, 29, 72, 0.25)')
       : isTrue
         ? 'rgba(16, 185, 129, 0.16)'
-        : canAccuse
-          ? 'rgba(212, 168, 83, 0.12)'
-          : 'rgba(255, 255, 255, 0.03)';
+        : ruledOut
+          ? 'rgba(255, 255, 255, 0.02)'
+          : canAccuse
+            ? 'rgba(212, 168, 83, 0.13)'
+            : 'rgba(255, 255, 255, 0.03)';
     ctx.strokeStyle = isPicked
       ? (state.accusedCorrect ? '#34d399' : '#fb7185')
       : isTrue
         ? '#34d399'
-        : canAccuse
-          ? f.accent
-          : 'rgba(212, 168, 83, 0.2)';
-    ctx.lineWidth = isPicked || canAccuse ? 1.5 : 1;
+        : ruledOut
+          ? 'rgba(148, 163, 184, 0.25)'
+          : canAccuse
+            ? f.accent
+            : 'rgba(212, 168, 83, 0.22)';
+    ctx.lineWidth = isPicked || (canAccuse && !ruledOut) ? 1.5 : 1;
     ctx.beginPath();
     ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 5);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillStyle = canAccuse || isPicked || isTrue ? f.accent : '#857761';
+    drawAgentPortrait(ctx, btn.id, btn.x + 14, btn.y + btn.h / 2, 9, ruledOut);
+
+    ctx.font = '700 10.5px system-ui, sans-serif';
+    ctx.fillStyle = ruledOut ? '#7c7262' : canAccuse || isPicked || isTrue ? f.accent : '#968872';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${f.short} (${counts[btn.id]} clues)`, btn.x + 8, btn.y + btn.h / 2 + 0.5);
+    ctx.fillText(f.short, btn.x + 28, btn.y + 8.5);
+
+    ctx.font = '500 8.8px system-ui, sans-serif';
+    ctx.fillStyle = ruledOut ? '#665d4f' : '#c8bba4';
+    ctx.fillText(AGENT_TRAITS[btn.id], btn.x + 28, btn.y + 19.5);
+
+    if (ruledOut) {
+      // Thin diagonal elimination stroke + crisp OUT stamp pill
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(btn.x + 4, btn.y + btn.h - 4);
+      ctx.lineTo(btn.x + btn.w - 4, btn.y + 4);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(159, 18, 57, 0.42)';
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(btn.x + btn.w - 36, btn.y + 5.5, 30, 15, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '800 8.5px system-ui, sans-serif';
+      ctx.fillStyle = '#fda4af';
+      ctx.textAlign = 'center';
+      ctx.fillText('OUT', btn.x + btn.w - 21, btn.y + 13.5);
+    } else {
+      ctx.font = '700 9.5px system-ui, sans-serif';
+      ctx.fillStyle = canAccuse || isPicked || isTrue ? '#fef3c7' : '#857761';
+      ctx.textAlign = 'right';
+      const nClues = counts[btn.id];
+      ctx.fillText(`${nClues} ${nClues === 1 ? 'clue' : 'clues'}`, btn.x + btn.w - 7, btn.y + 13);
+    }
   }
   ctx.restore();
 }
@@ -147,50 +279,45 @@ export function drawEndOverlay(ctx, state) {
   const cy = (680 - ch) / 2 - 16;
 
   ctx.fillStyle = '#1c1711';
-  ctx.strokeStyle = '#d4a853';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = state.phase === 'solved' ? '#d4a853' : '#e11d48';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.roundRect(cx, cy, cw, ch, 14);
   ctx.fill();
   ctx.stroke();
 
-  const won = state.phase === 'solved';
-  const forger = FORGERS[state.scene.primaryForger];
+  const found = state.scene.differences.filter((d) => d.found).length;
+  const total = state.scene.differences.length;
+  const secsLeft = Math.max(0, Math.round(state.timeLeft));
+
   ctx.textAlign = 'center';
-  ctx.font = '600 12px system-ui, sans-serif';
-  ctx.fillStyle = won ? '#34d399' : '#fb7185';
-  ctx.fillText(won ? '3D DIORAMA VERIFIED · FORGER UNMASKED' : 'CANDLE BURNED OUT · CASE SEALED', 640, cy + 40);
+  ctx.font = 'bold 28px Georgia, serif';
+  ctx.fillStyle = state.phase === 'solved' ? '#fbbf24' : '#fda4af';
+  ctx.fillText(state.phase === 'solved' ? 'TIMELINE RESTORED' : 'CHRONO-RIFT COLLAPSED', cx + cw / 2, cy + 56);
 
-  ctx.font = 'bold 25px Georgia, serif';
+  ctx.font = '600 15px system-ui, sans-serif';
   ctx.fillStyle = '#f4ead2';
-  ctx.fillText(state.scene.title, 640, cy + 76);
+  ctx.fillText(`${state.scene.act.title} · ${state.scene.title}`, cx + cw / 2, cy + 92);
 
-  ctx.font = '15px system-ui, sans-serif';
-  ctx.fillStyle = forger.accent;
-  ctx.fillText(`Master Forger: ${forger.name}`, 640, cy + 110);
-
-  ctx.fillStyle = '#d6cbb5';
   ctx.font = '14px system-ui, sans-serif';
-  const foundCount = state.scene.differences.filter((d) => d.found).length;
-  const stars = won ? (foundCount === state.scene.differences.length ? '★★★' : foundCount >= state.scene.differences.length - 1 ? '★★☆' : '★☆☆') : '☆☆☆';
-  ctx.fillText(`Slips Found: ${foundCount}/${state.scene.differences.length}  ·  Score: ${state.score.toLocaleString()}  ·  ${stars}`, 640, cy + 144);
+  ctx.fillStyle = '#a69982';
+  ctx.fillText(`Found ${found} of ${total} 3D anomalies · ${secsLeft}s remaining · Score ${state.score.toLocaleString()}`, cx + cw / 2, cy + 128);
 
-  if (state.accusedForger) {
-    ctx.font = '600 12px system-ui, sans-serif';
-    ctx.fillStyle = state.accusedCorrect ? '#34d399' : '#fda4af';
-    ctx.fillText(
-      state.accusedCorrect ? 'Chrono-Agent Deduction: Correct (+500 Bonus)' : `Deduction Missed (You accused ${FORGERS[state.accusedForger].short})`,
-      640,
-      cy + 172,
-    );
-  }
+  const f = FORGERS[state.scene.primaryForger];
+  ctx.fillStyle = f.accent;
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(`Lead Agent: ${f.name} (${f.specialty})`, cx + cw / 2, cy + 160);
 
-  ctx.fillStyle = '#d4a853';
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.roundRect(640 - 120, cy + 204, 240, 44, 8);
+  ctx.roundRect(cx + cw / 2 - 120, cy + 196, 240, 44, 9);
   ctx.fill();
-  ctx.fillStyle = '#18120a';
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 15px system-ui, sans-serif';
-  ctx.fillText(won ? 'Next Diorama (Space)' : 'Retry Diorama (Space)', 640, cy + 231);
+  ctx.fillText(state.phase === 'solved' ? 'NEXT 3D DIORAMA  →' : 'RETRY 3D DIORAMA  ↻', cx + cw / 2, cy + 223);
   ctx.restore();
 }

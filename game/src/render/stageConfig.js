@@ -8,9 +8,9 @@ export const RIGHT_RECT = { x: 674, y: 42, w: 560, h: 490 };
 export const ACCUSE_BTNS = ['phantom', 'tinker', 'mimic', 'eclipse'].map((id, i) => ({
   id,
   x: 808 + (i % 2) * 206,
-  y: 598 + Math.floor(i / 2) * 30,
+  y: 596 + Math.floor(i / 2) * 29,
   w: 198,
-  h: 24,
+  h: 26,
 }));
 
 export const SKY_PRESETS = {
